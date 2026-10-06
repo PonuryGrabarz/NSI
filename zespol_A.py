@@ -90,6 +90,7 @@ class BankSystem:
 
         return cyfry[9] == suma_kontrolna
 
+    @niezawodnosc_logger()
     def utworz_konto(self, numer, wlasciciel, saldo_poczatkowe=0):
         if not self._numer_poprawny(numer):
             raise ValueError("Nieprawidlowy numer konta")
@@ -140,6 +141,7 @@ class BankSystem:
 
         return konto.saldo
 
+    @niezawodnosc_logger()
     def wyplac(self, numer, kwota):
         konto = self._pobierz_konto(numer)
 
