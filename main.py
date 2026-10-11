@@ -1,10 +1,12 @@
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from zespol_A import BankSystem, ZewnetrznyProcesor
 
 
 def __main__():
+    Path("awarie.jsonl").unlink(missing_ok=True)
     bank = BankSystem()
     numer1 = "1234567895"
     numer2 = "1111111119"

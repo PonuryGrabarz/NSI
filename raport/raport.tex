@@ -1,0 +1,98 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{array,tabularx,booktabs}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\pagestyle{empty}
+
+\begin{document}
+\begin{center}
+  {\large\bfseries Pomiar niezawodności testowego oprogramowania}\\[3pt]
+  Niezawodność systemów informatycznych - blok P1, zajęcia 1\\
+  Zespół A \quad Semestr 7, rok akademicki 2026/2027
+\end{center}
+
+\textbf{System testowany i metodyka.}
+SUT to moduł \texttt{BankSystem} w Pythonie (\texttt{zespol\_A.py}),
+obsługujący konta, wpłaty, wypłaty, przelewy, odsetki, blokady i historię
+operacji. Repozytorium: \url{https://github.com/PonuryGrabarz/NSI}.
+Scenariusz \texttt{main.py} obejmuje 29 wywołań eksploracyjnych,
+w tym dane puste, ujemne, bardzo duże i znaki specjalne.
+Wyniki porównano z dokumentacją API; wyjątki rejestruje dekorator
+zapisujący dane do \texttt{awarie.jsonl} (log czyszczony na początku
+każdego przebiegu). Poprawnego odrzucenia błędnych danych nie traktowano
+jako awarii. Awarią jest natomiast ciche przyjęcie niepoprawnych danych
+(brak komunikatu o błędzie). Wymuszoną niedostępność zewnętrznego
+procesora rozpatrzono jako oczekiwane zdarzenie testowe.
+
+\textbf{Zaobserwowane awarie.}
+Numery odnoszą się do kolejności wywołań w \texttt{main.py}.
+
+{\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}r l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Nr} & \textbf{Dotkliwość} & \textbf{Typ i opis odstępstwa} \\
+\midrule
+6 & Drobna & Błędny komunikat: przy duplikacie konta wyświetlane jest
+  dosłowne \texttt{\{numer\}} zamiast numeru konta. \\
+8 & Krytyczna & Brak walidacji: konto z saldem początkowym $-100$ zł
+  zostaje utworzone, czyli saldo ujemne bez limitu. \\
+16 & Krytyczna & Błędny stan salda: wypłata 250 zł przy saldzie
+  200,25 zł daje $-49{,}75$ zł zamiast odmowy operacji. \\
+18 & Krytyczna & Naruszenie ograniczeń wypłaty: kwota $10^{100}$
+  zostaje wypłacona mimo braku środków i przekroczenia limitu dziennego. \\
+25 & Poważna & Błędny wynik odsetek: dla 275 zł, stopy rocznej 6\%
+  i 12 miesięcy zwrócono 290,52 zł zamiast 291,97 zł
+  (kapitalizacja miesięczna, zaokrąglanie \texttt{ROUND\_HALF\_UP});
+  historia zawiera tylko 11 wpisów odsetek. \\
+26 & Poważna & Brak walidacji: \texttt{miesiace} $=-1$ nie zgłasza błędu,
+  metoda zwraca niezmienione saldo. \\
+28 & Poważna & Brak walidacji: wyciąg za miesiąc 13 zwraca zerowe
+  wpłaty i wypłaty zamiast błędu. \\
+\bottomrule
+\end{tabularx}
+}
+
+\textbf{Wstępne wskaźniki.}
+Odnotowano \textbf{7 awarii w 29 wywołaniach}, czyli
+$\lambda=7/29\approx0{,}241$ awarii na wywołanie ($24{,}14\%$).
+Wyróżniono 6 unikalnych przyczyn: format komunikatu, brak walidacji salda
+początkowego, brak kontroli salda i limitu dziennego przy wypłacie
+(nr 16 i 18 zgrupowano jako jeden defekt), liczba okresów odsetek
+mniejsza o jeden, brak walidacji liczby miesięcy oraz numeru miesiąca.
+Przyjęto 203 fizyczne linie pliku SUT w wersji otrzymanej od prowadzącego
+(przed formatowaniem i dodaniem loggera):
+\[
+  \mathrm{KLOC}=0{,}203,
+  \qquad
+  D=\frac{6}{0{,}203}\approx\boxed{29{,}56\ \text{defektu/KLOC}}.
+\]
+
+\textbf{MTTF.}
+Czas mierzono w liczbie wywołań, ponieważ wywołania wykonują się
+w mikrosekundach i czas zegarowy nie niesie informacji. Awarie wystąpiły
+w wywołaniach 6, 8, 16, 18, 25, 26 i 28:
+\[
+  \Delta=(6;\ 2;\ 8;\ 2;\ 7;\ 1;\ 2),
+  \qquad
+  \mathrm{MTTF}=\frac{28}{7}=\boxed{4\ \text{wywołania}}.
+\]
+Krótkie odstępy (16--18, 25--26) to wielokrotna aktywacja tych samych
+obszarów: kontroli wypłat i naliczania odsetek.
+Log \texttt{awarie.jsonl} zawiera 13 wyjątków; tylko jeden z nich (nr 6)
+jest awarią, pozostałe to oczekiwane odmowy operacji. Pozostałe 6 awarii
+to błędne wyniki bez wyjątku, więc logger ich nie rejestruje, a poziom
+\texttt{severity} w logu jest stały dla funkcji, a nie dla awarii.
+Próba ma charakter eksploracyjny i stanowi jedynie punkt odniesienia.
+
+\textbf{Wniosek.}
+Najbardziej ryzykowne są wypłaty, czyli często używana ścieżka: brak
+egzekwowania ograniczeń pozwala wypłacić środki ponad saldo i limit dzienny.
+
+\end{document}
