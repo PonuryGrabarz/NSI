@@ -109,10 +109,12 @@ class BankSystem:
 
         return self.konta[numer]
 
+    @niezawodnosc_logger()
     def zablokuj_konto(self, numer):
         konto = self._pobierz_konto(numer)
         konto.status = "zablokowane"
 
+    @niezawodnosc_logger()
     def odblokuj_konto(self, numer):
         konto = self._pobierz_konto(numer)
         konto.status = "aktywne"
@@ -127,6 +129,7 @@ class BankSystem:
 
         return suma
 
+    @niezawodnosc_logger()
     def wplac(self, numer, kwota):
         konto = self._pobierz_konto(numer)
         if not isinstance(kwota, (int, float, Decimal)):
@@ -157,6 +160,7 @@ class BankSystem:
 
         return konto.saldo
 
+    @niezawodnosc_logger()
     def przelew(self, numer_z, numer_do, kwota):
         with self._lock:
             konto_z = self._pobierz_konto(numer_z)
@@ -185,6 +189,7 @@ class BankSystem:
 
         return konto_z.saldo
 
+    @niezawodnosc_logger()
     def nalicz_odsetki(self, numer, roczna_stopa_procentowa, miesiace):
         konto = self._pobierz_konto(numer)
         stopa_miesieczna = (
@@ -201,6 +206,7 @@ class BankSystem:
 
         return konto.saldo
 
+    @niezawodnosc_logger()
     def historia_w_okresie(self, numer, od, do):
         konto = self._pobierz_konto(numer)
         wynik = []
@@ -211,6 +217,7 @@ class BankSystem:
 
         return wynik
 
+    @niezawodnosc_logger()
     def wyciag_miesieczny(self, numer, rok, miesiac):
         konto = self._pobierz_konto(numer)
         wplaty = Decimal("0")
@@ -225,6 +232,7 @@ class BankSystem:
 
         return {"wplaty": wplaty, "wyplaty": wyplaty, "saldo_koncowe": konto.saldo}
 
+    @niezawodnosc_logger()
     def przelew_zewnetrzny(
         self, numer_z, numer_konta_docelowego_zewn, kwota, procesor=None
     ):
