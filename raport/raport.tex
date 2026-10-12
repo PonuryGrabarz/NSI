@@ -1,5 +1,6 @@
 \documentclass[a4paper,11pt]{article}
 \usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage[utf8]{inputenc}
 \usepackage[polish]{babel}
 \usepackage[margin=2cm]{geometry}
@@ -94,5 +95,72 @@ Próba ma charakter eksploracyjny i stanowi jedynie punkt odniesienia.
 \textbf{Wniosek.}
 Najbardziej ryzykowne są wypłaty, czyli często używana ścieżka: brak
 egzekwowania ograniczeń pozwala wypłacić środki ponad saldo i limit dzienny.
+
+
+\newpage
+\begin{center}
+{\large\bfseries Testy strukturalne: pokrycie kodu}\\[3pt]
+Blok P2, zajęcia 2 - 12.10.2026\\
+Zespół A
+\end{center}
+\textbf{Środowisko i metody.}
+Python 3.14.7, pytest 9.1.1, pytest-cov 7.1.0, coverage.py 7.16.2.
+Wybrano \texttt{wplac}, \texttt{wyplac}, \texttt{przelew}.
+Zestaw początkowy zawierał 6 przypadków (sukces i kwota zero dla każdej metody).
+Po analizie pokrycia dodano 25 przypadków. Każdy test sprawdza wynik,
+saldo i historię lub wyjątek oraz niezmienność stanu po odmowie.
+Logger zapisuje w katalogach tymczasowych, zachowując log P1.
+
+\textbf{Wyniki przed i po uzupełnieniu testów.}
+\begin{center}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Metoda & Testy po & Instr. przed & Gałęzie przed & Instr. po & Gałęzie po\\
+\midrule
+\texttt{wplac} & 11 & 88,89\% & 75,00\% & 100\% & 100\%\\
+\texttt{wyplac} & 11 & 88,89\% & 75,00\% & 100\% & 100\%\\
+\texttt{przelew} & 9 & 82,35\% & 62,50\% & 100\% & 100\%\\
+Wybrane metody & 31 & 85,71\% & 68,75\% & 100\% & 100\%\\
+Cały moduł & -- & 59,63\% & 29,63\% & 64,60\% & 42,59\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+Wybrane metody: przed 30/35 wykonywalnych linii i 11/16 gałęzi,
+po 35/35 linii i 16/16 gałęzi. Coverage.py mierzy wykonywalne linie
+jako przybliżenie pokrycia instrukcji. Kod loggera jest osobnym modułem.
+Wskaźniki odczytano oddzielnie z JSON; terminalowa kolumna
+\texttt{Cover} przy pomiarze gałęzi łączy oba rodzaje pokrycia.
+
+\textbf{Braki i ich domknięcie.}
+Pierwszy pomiar nie wykonał linii 136 (nieliczbowa wpłata), 152 (wypłata
+z zablokowanego konta) oraz 170, 178, 182 (przelew: blokada źródła,
+brak środków, limit systemowy). Dodano odpowiadające im testy,
+przypadki ujemnych kwot, brakujących kont i wartości granicznych.
+Aby sprawdzić limit przelewu, ustawiono saldo źródła na 2 mln zł;
+inaczej wcześniejsza kontrola salda zasłania tę gałąź.
+Po uzupełnieniu w wybranych metodach nie ma niepokrytych linii ani gałęzi.
+
+\textbf{Wykryte niezgodności.}
+Wynik: \textbf{27 passed, 4 xfailed}. Cztery testy z
+\texttt{xfail(strict=True)} ujawniają dwie przyczyny usterek wypłaty:
+brak kontroli salda (100,01 zł przy saldzie 100 zł daje $-0{,}01$ zł)
+oraz brak kontroli limitu (5000,01 zł przy saldzie 10 tys. zł zostaje
+wypłacone; także 100,01 zł po wcześniejszej dzisiejszej wypłacie lub
+przelewie 4900 zł). Dokumentacja wymaga odmowy i zachowania stanu.
+Uruchomienie tych testów z \texttt{--runxfail} daje \textbf{4 failed}:
+\texttt{DID NOT RAISE ValueError}. Defekty potwierdzają obserwacje P1.
+Nie zmieniano kodu SUT. Strict xfail ujawni nieoczekiwane przejście testu po naprawie.
+
+\textbf{Świadome pominięcia i wniosek.}
+Poza zakresem trzech metod pozostają odsetki, historia w okresie,
+wyciągi, odblokowanie, negatywne ścieżki tworzenia kont i procesor zewnętrzny
+(przeznaczony do P5). Nie wywoływano bezpośrednio pomocnika sumowania
+wypłat: kontrakt sprawdzano przez \texttt{wyplac}, które go nie używa.
+100\% pokrycia istniejącego kodu nie dowodzi poprawności i nie wykrywa
+samoczynnie brakującej walidacji. Nie mierzono MC/DC ani współbieżności.
+Testy zachowano jako podstawę kolejnych zajęć z testów mutacyjnych.
+Pełne polecenia, odpowiedzi kontrolne i pomiary JSON znajdują się
+w katalogu \texttt{raport/p2}; testy w \texttt{tests/test\_p2.py}.
 
 \end{document}

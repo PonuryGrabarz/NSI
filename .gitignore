@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Generated P2 coverage HTML
+raport/p2/html_przed/
+raport/p2/html_po/
