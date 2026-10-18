@@ -104,15 +104,18 @@ Blok P2, zajęcia 2 - 12.10.2026\\
 Zespół A
 \end{center}
 \textbf{Środowisko i metody.}
-Python 3.14.7, pytest 9.1.1, pytest-cov 7.1.0, coverage.py 7.16.2.
-Wybrano niewielkie metody: \texttt{wplac} i \texttt{wyplac} (po 9
-wykonywalnych linii) oraz \texttt{przelew} (17 linii).
+Python 3.14.8, pytest 9.1.1, pytest-cov 7.1.0, coverage.py 7.16.2.
+Wybrano metody: \texttt{wplac}, \texttt{wyplac} oraz \texttt{przelew}.
 Zestaw przed zawiera 3 przypadki nieistniejącego konta, po jednym na metodę.
 Wszystkie przechodzą, ale odmowa na początku pozostawia niemal całe ciała
 metod niepokryte. Niskie pokrycie nie oznacza błędu testów.
-Dodano 10 przypadków: sukces i kwotę zero dla każdej metody oraz
-4 testy usterek wypłaty. Asercje sprawdzają wynik, salda i historię
-lub wyjątek i brak zmian stanu. Logger zapisuje do katalogu tymczasowego.
+Zestaw po dokłada 17 przypadków: sukces i kwotę zero dla każdej metody,
+wpłatę o kwocie nieliczbowej, wypłatę z konta zablokowanego,
+przelew z zablokowanego źródła, przelew ponad saldo, przelew ponad
+limit 1\,000\,000 zł, przelew na nieistniejące konto docelowe,
+4 testy usterek wypłaty oraz test komunikatu blokady przelewu.
+Asercje sprawdzają wynik, salda i historię albo wyjątek i brak zmian stanu.
+Logger zapisuje do katalogu tymczasowego.
 
 \textbf{Wyniki przed i po uzupełnieniu testów.}
 \begin{center}
@@ -121,52 +124,64 @@ lub wyjątek i brak zmian stanu. Logger zapisuje do katalogu tymczasowego.
 \toprule
 Metoda & Testy po & Instr. przed & Gałęzie przed & Instr. po & Gałęzie po\\
 \midrule
-\texttt{wplac} & 3 & 11,11\% & 0\% & 88,89\% & 75,00\%\\
-\texttt{wyplac} & 7 & 11,11\% & 0\% & 88,89\% & 75,00\%\\
-\texttt{przelew} & 3 & 11,76\% & 0\% & 82,35\% & 62,50\%\\
-Wybrane metody & 13 & 11,43\% & 0\% & 85,71\% & 68,75\%\\
-Cały moduł & -- & 41,61\% & 7,41\% & 60,25\% & 33,33\%\\
+\texttt{wplac} & 4 & 11,11\% & 0\% & 100\% & 100\%\\
+\texttt{wyplac} & 8 & 11,11\% & 0\% & 100\% & 100\%\\
+\texttt{przelew} & 8 & 11,76\% & 0\% & 100\% & 100\%\\
+Wybrane metody & 20 & 11,43\% & 0\% & 100\% & 100\%\\
+Cały moduł & -- & 41,61\% & 7,41\% & 64,60\% & 42,59\%\\
 \bottomrule
 \end{tabular}
 \end{center}
 Wybrane metody: przed 4/35 wykonywalnych linii i 0/16 gałęzi,
-po 30/35 linii i 11/16 gałęzi. Łączny wskaźnik coverage, obejmujący
+po 35/35 linii i 16/16 gałęzi. Łączny wskaźnik coverage, liczący
 linie i gałęzie razem, rośnie z \textbf{7,84\%} (4/51) do
-\textbf{80,39\%} (41/51). Nie jest to procent samych instrukcji ani gałęzi.
+\textbf{100\%} (51/51).
 Coverage.py mierzy wykonywalne linie jako przybliżenie instrukcji;
 kod dekoratora loggera jest osobnym modułem. Wyniki odczytano z JSON.
-Żadna wybrana metoda nie osiąga 100\% pokrycia.
+Każda z trzech wybranych metod ma pełne pokrycie instrukcji i gałęzi.
+Wzrost całego modułu do 104/161 linii i 23/54 gałęzi obejmuje też
+ciało \texttt{zablokuj\_konto}, wołane przy przygotowaniu kont zablokowanych.
 
 \textbf{Braki przed i po uzupełnieniu.}
 Przed nie wykonano aktualizacji sald i historii ani decyzji dotyczących
-kwot, blokad, braku środków i limitów. Po dodaniu testów wykonano
-ścieżki sukcesu i odmowy kwoty zero. Nadal niepokryte są:
-linia 136 (nieliczbowa wpłata), 152 (wypłata z zablokowanego konta),
-170, 178 i 182 (przelew: blokada źródła, brak środków, limit systemowy).
-To pięć niepokrytych gałęzi. Pozostawiono je świadomie w częściowym
-zestawie o celu około 80\% łącznego pokrycia; ogranicza to kompletność testów.
+kwot, blokad, braku środków i limitów. Uzupełnienie domyka pięć gałęzi,
+które zostawały po ścieżkach sukcesu i kwoty zero: linia 136
+(nieliczbowa wpłata), 152 (wypłata z zablokowanego konta) oraz 170, 178
+i 182 (przelew: blokada źródła, brak środków, limit systemowy).
+Po uzupełnieniu linie i gałęzie tych metod są pokryte.
+Kwota zero wykonuje warunek \texttt{kwota <= 0}, tę samą gałąź co kwota ujemna.
+Brak konta docelowego korzysta z gałęzi \texttt{\_pobierz\_konto} już
+wykonanej przy braku konta źródłowego; test sprawdza kontrakt metody.
+Świadomie poza zakresem pozostają odsetki, historia w okresie, wyciągi,
+odblokowanie, negatywne ścieżki tworzenia kont i procesor zewnętrzny (P5).
+Pomocnik \texttt{\_suma\_dzisiejszych\_wyplat} pozostaje niepokryty:
+\texttt{wyplac} go nie wywołuje, więc limit dzienny sprawdzono przez kontrakt
+tej metody, a helper nie ma tu gałęzi do domknięcia.
+Nie mierzono MC/DC ani współbieżności.
 
 \textbf{Wykryte niezgodności.}
-Przed: \textbf{3 passed}. Po: \textbf{9 passed, 4 xfailed}.
-Cztery testy z \texttt{xfail(strict=True)} ujawniają dwie przyczyny:
-brak kontroli salda (wypłata 100,01 zł przy saldzie 100 zł daje
-$-0{,}01$ zł) oraz brak kontroli limitu dziennego (wypłata 5000,01 zł
-przy saldzie 10 tys. zł zostaje przyjęta; także wypłata 100,01 zł po
-dzisiejszej wypłacie lub przelewie 4900 zł). Dokumentacja wymaga odmowy
-i braku zmian stanu. Bez oznaczenia xfail te testy dają \textbf{4 failed}:
-\texttt{DID NOT RAISE ValueError}. Strict xfail ujawni nieoczekiwane
-przejście testu po naprawie. SUT pozostawiono bez zmian.
+Przed: \textbf{3 passed}. Po: \textbf{15 passed, 5 xfailed}.
+Cztery testy \texttt{xfail} w trybie \texttt{strict} ujawniają dwie przyczyny
+w \texttt{wyplac}: brak kontroli salda (wypłata 100,01 zł przy saldzie
+100 zł daje $-0{,}01$ zł) oraz brak kontroli limitu dziennego
+(wypłata 5000,01 zł przy saldzie 10 tys. zł zostaje przyjęta; także
+wypłata 100,01 zł po dzisiejszej wypłacie lub przelewie 4900 zł).
+Dokumentacja wymaga odmowy i braku zmian stanu.
+Piąty xfail dotyczy komunikatu \texttt{KontoZablokowane} w \texttt{przelew}:
+f-string z podwójnymi nawiasami zwraca dosłowne \texttt{\{numer\_z\}}
+zamiast numeru konta. Odmowa przelewu i brak zmiany salda są poprawne.
+W wypłacie odpowiedniej kontroli salda i limitu nie ma, więc operacja
+zostaje zaksięgowana. Bez oznaczenia xfail te testy dają \textbf{5 failed}.
+Strict xfail ujawni nieoczekiwane przejście testu po naprawie.
+SUT pozostawiono bez zmian.
 
-\textbf{Pominięcia i wniosek.}
-Poza zakresem są odsetki, historia w okresie, wyciągi, odblokowanie,
-negatywne ścieżki tworzenia kont i procesor zewnętrzny (P5).
-Nie testowano bezpośrednio pomocnika sumowania wypłat:
-kontrakt sprawdzano przez \texttt{wyplac}, które go nie używa.
-Nie mierzono MC/DC ani współbieżności. Wzrost pokrycia oznacza
-wykonanie większej części kodu, ale nie dowodzi poprawności i nie mierzy
-brakującej walidacji. Aktualne testy są w \texttt{tests/test\_p2.py};
-poprzedni pełny zestaw zachowano w \texttt{raport/p2/testy\_pelne.py}
-poza standardowym zbieraniem testów. Polecenia, odpowiedzi kontrolne,
-raporty JSON i HTML znajdują się w katalogu \texttt{raport/p2}.
+\textbf{Wnioski.}
+Pełne pokrycie gałęzi trzech metod zostawia usterki wypłaty, bo brakujące
+kontrole salda i limitu dziennego nie tworzą gałęzi w kodzie.
+Wzrost pokrycia oznacza wykonanie kodu, który w SUT jest.
+Aktualne testy są w \texttt{tests/test\_p2.py}.
+Pomiary JSON są w \texttt{raport/p2/przed.json} i \texttt{po.json}.
+Raport HTML powstaje w \texttt{raport/p2/html\_przed} i \texttt{html\_po};
+oba katalogi są pominięte w repozytorium.
 
 \end{document}
