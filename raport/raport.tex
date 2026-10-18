@@ -105,11 +105,14 @@ Zespół A
 \end{center}
 \textbf{Środowisko i metody.}
 Python 3.14.7, pytest 9.1.1, pytest-cov 7.1.0, coverage.py 7.16.2.
-Wybrano \texttt{wplac}, \texttt{wyplac}, \texttt{przelew}.
-Zestaw początkowy zawierał 6 przypadków (sukces i kwota zero dla każdej metody).
-Po analizie pokrycia dodano 25 przypadków. Każdy test sprawdza wynik,
-saldo i historię lub wyjątek oraz niezmienność stanu po odmowie.
-Logger zapisuje w katalogach tymczasowych, zachowując log P1.
+Wybrano niewielkie metody: \texttt{wplac} i \texttt{wyplac} (po 9
+wykonywalnych linii) oraz \texttt{przelew} (17 linii).
+Zestaw przed zawiera 3 przypadki nieistniejącego konta, po jednym na metodę.
+Wszystkie przechodzą, ale odmowa na początku pozostawia niemal całe ciała
+metod niepokryte. Niskie pokrycie nie oznacza błędu testów.
+Dodano 10 przypadków: sukces i kwotę zero dla każdej metody oraz
+4 testy usterek wypłaty. Asercje sprawdzają wynik, salda i historię
+lub wyjątek i brak zmian stanu. Logger zapisuje do katalogu tymczasowego.
 
 \textbf{Wyniki przed i po uzupełnieniu testów.}
 \begin{center}
@@ -118,49 +121,52 @@ Logger zapisuje w katalogach tymczasowych, zachowując log P1.
 \toprule
 Metoda & Testy po & Instr. przed & Gałęzie przed & Instr. po & Gałęzie po\\
 \midrule
-\texttt{wplac} & 11 & 88,89\% & 75,00\% & 100\% & 100\%\\
-\texttt{wyplac} & 11 & 88,89\% & 75,00\% & 100\% & 100\%\\
-\texttt{przelew} & 9 & 82,35\% & 62,50\% & 100\% & 100\%\\
-Wybrane metody & 31 & 85,71\% & 68,75\% & 100\% & 100\%\\
-Cały moduł & -- & 59,63\% & 29,63\% & 64,60\% & 42,59\%\\
+\texttt{wplac} & 3 & 11,11\% & 0\% & 88,89\% & 75,00\%\\
+\texttt{wyplac} & 7 & 11,11\% & 0\% & 88,89\% & 75,00\%\\
+\texttt{przelew} & 3 & 11,76\% & 0\% & 82,35\% & 62,50\%\\
+Wybrane metody & 13 & 11,43\% & 0\% & 85,71\% & 68,75\%\\
+Cały moduł & -- & 41,61\% & 7,41\% & 60,25\% & 33,33\%\\
 \bottomrule
 \end{tabular}
 \end{center}
-Wybrane metody: przed 30/35 wykonywalnych linii i 11/16 gałęzi,
-po 35/35 linii i 16/16 gałęzi. Coverage.py mierzy wykonywalne linie
-jako przybliżenie pokrycia instrukcji. Kod loggera jest osobnym modułem.
-Wskaźniki odczytano oddzielnie z JSON; terminalowa kolumna
-\texttt{Cover} przy pomiarze gałęzi łączy oba rodzaje pokrycia.
+Wybrane metody: przed 4/35 wykonywalnych linii i 0/16 gałęzi,
+po 30/35 linii i 11/16 gałęzi. Łączny wskaźnik coverage, obejmujący
+linie i gałęzie razem, rośnie z \textbf{7,84\%} (4/51) do
+\textbf{80,39\%} (41/51). Nie jest to procent samych instrukcji ani gałęzi.
+Coverage.py mierzy wykonywalne linie jako przybliżenie instrukcji;
+kod dekoratora loggera jest osobnym modułem. Wyniki odczytano z JSON.
+Żadna wybrana metoda nie osiąga 100\% pokrycia.
 
-\textbf{Braki i ich domknięcie.}
-Pierwszy pomiar nie wykonał linii 136 (nieliczbowa wpłata), 152 (wypłata
-z zablokowanego konta) oraz 170, 178, 182 (przelew: blokada źródła,
-brak środków, limit systemowy). Dodano odpowiadające im testy,
-przypadki ujemnych kwot, brakujących kont i wartości granicznych.
-Aby sprawdzić limit przelewu, ustawiono saldo źródła na 2 mln zł;
-inaczej wcześniejsza kontrola salda zasłania tę gałąź.
-Po uzupełnieniu w wybranych metodach nie ma niepokrytych linii ani gałęzi.
+\textbf{Braki przed i po uzupełnieniu.}
+Przed nie wykonano aktualizacji sald i historii ani decyzji dotyczących
+kwot, blokad, braku środków i limitów. Po dodaniu testów wykonano
+ścieżki sukcesu i odmowy kwoty zero. Nadal niepokryte są:
+linia 136 (nieliczbowa wpłata), 152 (wypłata z zablokowanego konta),
+170, 178 i 182 (przelew: blokada źródła, brak środków, limit systemowy).
+To pięć niepokrytych gałęzi. Pozostawiono je świadomie w częściowym
+zestawie o celu około 80\% łącznego pokrycia; ogranicza to kompletność testów.
 
 \textbf{Wykryte niezgodności.}
-Wynik: \textbf{27 passed, 4 xfailed}. Cztery testy z
-\texttt{xfail(strict=True)} ujawniają dwie przyczyny usterek wypłaty:
-brak kontroli salda (100,01 zł przy saldzie 100 zł daje $-0{,}01$ zł)
-oraz brak kontroli limitu (5000,01 zł przy saldzie 10 tys. zł zostaje
-wypłacone; także 100,01 zł po wcześniejszej dzisiejszej wypłacie lub
-przelewie 4900 zł). Dokumentacja wymaga odmowy i zachowania stanu.
-Uruchomienie tych testów z \texttt{--runxfail} daje \textbf{4 failed}:
-\texttt{DID NOT RAISE ValueError}. Defekty potwierdzają obserwacje P1.
-Nie zmieniano kodu SUT. Strict xfail ujawni nieoczekiwane przejście testu po naprawie.
+Przed: \textbf{3 passed}. Po: \textbf{9 passed, 4 xfailed}.
+Cztery testy z \texttt{xfail(strict=True)} ujawniają dwie przyczyny:
+brak kontroli salda (wypłata 100,01 zł przy saldzie 100 zł daje
+$-0{,}01$ zł) oraz brak kontroli limitu dziennego (wypłata 5000,01 zł
+przy saldzie 10 tys. zł zostaje przyjęta; także wypłata 100,01 zł po
+dzisiejszej wypłacie lub przelewie 4900 zł). Dokumentacja wymaga odmowy
+i braku zmian stanu. Bez oznaczenia xfail te testy dają \textbf{4 failed}:
+\texttt{DID NOT RAISE ValueError}. Strict xfail ujawni nieoczekiwane
+przejście testu po naprawie. SUT pozostawiono bez zmian.
 
-\textbf{Świadome pominięcia i wniosek.}
-Poza zakresem trzech metod pozostają odsetki, historia w okresie,
-wyciągi, odblokowanie, negatywne ścieżki tworzenia kont i procesor zewnętrzny
-(przeznaczony do P5). Nie wywoływano bezpośrednio pomocnika sumowania
-wypłat: kontrakt sprawdzano przez \texttt{wyplac}, które go nie używa.
-100\% pokrycia istniejącego kodu nie dowodzi poprawności i nie wykrywa
-samoczynnie brakującej walidacji. Nie mierzono MC/DC ani współbieżności.
-Testy zachowano jako podstawę kolejnych zajęć z testów mutacyjnych.
-Pełne polecenia, odpowiedzi kontrolne i pomiary JSON znajdują się
-w katalogu \texttt{raport/p2}; testy w \texttt{tests/test\_p2.py}.
+\textbf{Pominięcia i wniosek.}
+Poza zakresem są odsetki, historia w okresie, wyciągi, odblokowanie,
+negatywne ścieżki tworzenia kont i procesor zewnętrzny (P5).
+Nie testowano bezpośrednio pomocnika sumowania wypłat:
+kontrakt sprawdzano przez \texttt{wyplac}, które go nie używa.
+Nie mierzono MC/DC ani współbieżności. Wzrost pokrycia oznacza
+wykonanie większej części kodu, ale nie dowodzi poprawności i nie mierzy
+brakującej walidacji. Aktualne testy są w \texttt{tests/test\_p2.py};
+poprzedni pełny zestaw zachowano w \texttt{raport/p2/testy\_pelne.py}
+poza standardowym zbieraniem testów. Polecenia, odpowiedzi kontrolne,
+raporty JSON i HTML znajdują się w katalogu \texttt{raport/p2}.
 
 \end{document}

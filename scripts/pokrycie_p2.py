@@ -26,6 +26,8 @@ def main():
               f"({100*totals['covered_lines']/totals['num_statements']:.2f}%), "
               f"galezie {totals['covered_branches']}/{totals['num_branches']} "
               f"({100*totals['covered_branches']/totals['num_branches']:.2f}%)")
+        print(f"Laczne pokrycie wybranych metod: "
+              f"{100*(totals['covered_lines']+totals['covered_branches'])/(totals['num_statements']+totals['num_branches']):.2f}%")
         s = module['summary']
         print(f"Caly modul: instrukcje {100*s['covered_lines']/s['num_statements']:.2f}%, "
               f"galezie {100*s['covered_branches']/s['num_branches']:.2f}%")
