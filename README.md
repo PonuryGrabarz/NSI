@@ -34,3 +34,5 @@ python3 scripts/pokrycie_p2.py
 ```
 
 Dane są w `raport/p2/przed.json` i `raport/p2/po.json`. Raport HTML otwiera się w przeglądarce: `raport/p2/html_przed/index.html` oraz `raport/p2/html_po/index.html`.
+
+mutation score = 28 / 66 = .42
