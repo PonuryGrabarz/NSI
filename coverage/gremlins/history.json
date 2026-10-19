@@ -27,5 +27,63 @@
         "survived": 4
       }
     }
+  },
+  {
+    "timestamp": "2026-10-19T12:48:01.976887+00:00",
+    "score": 42.42,
+    "by_file": {
+      "/home/marekm/Projekty/SUT_Bank/NSI/zespol_A.py": 42.42
+    },
+    "by_operator": {
+      "boolean": {
+        "total": 10,
+        "survived": 6
+      },
+      "comparison": {
+        "total": 28,
+        "survived": 15
+      },
+      "return": {
+        "total": 13,
+        "survived": 8
+      },
+      "boundary": {
+        "total": 10,
+        "survived": 5
+      },
+      "arithmetic": {
+        "total": 5,
+        "survived": 4
+      }
+    }
+  },
+  {
+    "timestamp": "2026-10-19T12:53:51.207580+00:00",
+    "score": 50.0,
+    "by_file": {
+      "/home/marekm/Projekty/SUT_Bank/NSI/zespol_A.py": 50.0
+    },
+    "by_operator": {
+      "boolean": {
+        "total": 10,
+        "survived": 6
+      },
+      "comparison": {
+        "total": 28,
+        "survived": 14
+      },
+      "return": {
+        "total": 13,
+        "survived": 7
+      },
+      "boundary": {
+        "total": 10,
+        "survived": 2
+      },
+      "arithmetic": {
+        "total": 5,
+        "survived": 4
+      }
+    }
   }
 ]
