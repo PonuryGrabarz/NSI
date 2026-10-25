@@ -184,4 +184,128 @@ Pomiary JSON są w \texttt{raport/p2/przed.json} i \texttt{po.json}.
 Raport HTML powstaje w \texttt{raport/p2/html\_przed} i \texttt{html\_po};
 oba katalogi są pominięte w repozytorium.
 
+\newpage
+\begin{center}
+{\large\bfseries Testy strukturalne: testy mutacyjne}\\[3pt]
+Blok P2, zajęcia 3 - 19.10.2026\\
+Zespół A
+\end{center}
+\textbf{Środowisko i metody.}
+Python 3.14.8, pytest 9.1.1, pytest-gremlins 1.12.2, bez cache analizy
+przyrostowej. Punktem wyjścia był zielony zestaw z zajęć nr 2
+(\texttt{tests/test\_p2.py}). Mutowano cały moduł \texttt{zespol\_A.py},
+a nie tylko trzy metody operacji pieniężnych:
+\begin{center}
+\footnotesize
+\texttt{pytest -{}-gremlins -{}-gremlin-targets=zespol\_A.py
+-{}-gremlin-report=console,html,json tests/test\_p2.py [tests/test\_p3.py]}
+\end{center}
+Raporty zapisano w \texttt{raport/p3/przed} i \texttt{raport/p3/po}.
+Mutation score liczono jako stosunek zabitych (\emph{zapped}) do wszystkich
+mutantów; żadnego mutanta nie wyłączono z mianownika.
+
+\textbf{Mutation score przed i po.}
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Zakres & Mutanty & Zabite przed & Zabite po & Score przed $\to$ po\\
+\midrule
+\texttt{wplac} (l.~135--145) & 6 & 5 & 6 & 83,33\% $\to$ 100\%\\
+\texttt{wyplac} (l.~151--161) & 6 & 5 & 6 & 83,33\% $\to$ 100\%\\
+\texttt{przelew} (l.~169--190) & 10 & 8 & 10 & 80,00\% $\to$ 100\%\\
+Wybrane metody & 22 & 18 & 22 & 81,82\% $\to$ 100\%\\
+Cały moduł & 66 & 28 & 33 & \textbf{42,42\%} $\to$ \textbf{50,00\%}\\
+\bottomrule
+\end{tabular}
+\end{center}
+Wzrost dla całego modułu wynosi 7,58 punktu procentowego. Oba przebiegi
+zakończyły się bez timeoutów i błędów wykonania mutantów.
+Pozostałe 33 przetrwałe mutanty dotyczą kodu spoza zakresu testów P2:
+procesora zewnętrznego, walidacji numeru konta, pomocnika
+\texttt{\_suma\_dzisiejszych\_wyplat}, odsetek, historii w okresie,
+wyciągu miesięcznego i przelewu zewnętrznego.
+
+\textbf{Analiza przetrwałych mutantów.}
+Identyfikatory mają wspólny prefiks \texttt{zespol\_A\_091d\_}.
+
+{\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l r l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{ID} & \textbf{Linia} & \textbf{Metoda} & \textbf{Mutacja} & \textbf{Klasyfikacja i uzasadnienie} \\
+\midrule
+g026 & 139 & \texttt{wplac} & \texttt{<= 0} $\to$ \texttt{<= 1} &
+  Brakujący test. Wpłata 0,01 zł jest poprawna w oryginale, mutant zgłasza
+  \texttt{ValueError}. Testy sprawdzały tylko zero i 25,25 zł; kwota 1 występowała
+  wyłącznie przy braku konta, który przerywa metodę wcześniej. \\
+g032 & 155 & \texttt{wyplac} & \texttt{<= 0} $\to$ \texttt{<= 1} &
+  Brakujący test. Wypłata 0,01 zł z aktywnego konta przechodzi w oryginale,
+  mutant ją odrzuca. Wypłata 1 zł dotyczyła konta zablokowanego, więc kończyła
+  się przed walidacją kwoty. \\
+g038 & 174 & \texttt{przelew} & \texttt{<= 0} $\to$ \texttt{<= 1} &
+  Brakujący test. Przelew 0,01 zł między aktywnymi kontami jest poprawny,
+  mutant go odrzuca. Przelewy 1 zł występowały tylko w scenariuszach blokady
+  lub braku konta. \\
+g041 & 181 & \texttt{przelew} & \texttt{>} $\to$ \texttt{>=} &
+  Brakujący test granicy. Oryginał odrzuca dopiero przekroczenie limitu
+  1\,000\,000 zł, mutant także kwotę równą limitowi. Test sprawdzał tylko
+  1\,000\,000,01 zł, odrzucane przez obie wersje. \\
+g017 & 104 & \texttt{utworz\_konto} & \texttt{return konto} $\to$ \texttt{None} &
+  Brakująca asercja. Konto nadal trafia do \texttt{self.konta}, ale wywołujący
+  dostaje \texttt{None}. Fixture \texttt{bank} ignorowała wynik metody,
+  a testy korzystały z \texttt{bank.konta}. \\
+\bottomrule
+\end{tabularx}
+}
+
+Za \textbf{equivalent} nie uznano \textbf{żadnego} z pięciu przeanalizowanych
+mutantów: dla każdego istnieje poprawny scenariusz użycia, w którym wynik
+mutanta różni się od oryginału. Klasyfikacja dotyczy tylko tych pięciu
+mutantów; pozostałych przetrwałych nie uznano za równoważne, bo w większości
+leżą w metodach jeszcze nietestowanych.
+
+\textbf{Dopisane testy.}
+W \texttt{tests/test\_p3.py} dodano 5 przypadków, bez zmian w SUT
+i w testach P2. Każdy odpowiada realnemu scenariuszowi, a nie tylko
+zmienionej stałej.
+
+{\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.4cm} >{\raggedright\arraybackslash}X l@{}}
+\toprule
+\textbf{Test} & \textbf{Scenariusz i asercje} & \textbf{Zabija} \\
+\midrule
+\texttt{test\_\allowbreak{}operacja\_\allowbreak{}na\_\allowbreak{}jeden\_\allowbreak{}grosz[wplac]} &
+  Wpłata 0,01 zł: wynik, saldo 10\,000,01 zł, wpis \texttt{wplata}. & g026 \\
+\texttt{test\_\allowbreak{}operacja\_\allowbreak{}na\_\allowbreak{}jeden\_\allowbreak{}grosz[wyplac]} &
+  Wypłata 0,01 zł: wynik, saldo 9\,999,99 zł, wpis \texttt{wyplata}. & g032 \\
+\texttt{test\_\allowbreak{}operacja\_\allowbreak{}na\_\allowbreak{}jeden\_\allowbreak{}grosz[przelew]} &
+  Przelew 0,01 zł A$\to$B: oba salda i oba wpisy historii. & g038 \\
+\texttt{test\_\allowbreak{}przelew\_\allowbreak{}rowny\_\allowbreak{}limitowi\_\allowbreak{}systemowemu} &
+  Saldo A 1\,000\,001 zł, przelew 1\,000\,000 zł: saldo A 1 zł,
+  B 1\,000\,200 zł, wpisy historii. Saldo większe od kwoty oddziela
+  granicę limitu od granicy środków. & g041 \\
+\texttt{test\_\allowbreak{}utworz\_\allowbreak{}konto\_\allowbreak{}zwraca\_\allowbreak{}zapisane\_\allowbreak{}konto} &
+  \texttt{wynik is bank.konta[numer]}, numer, właściciel, saldo
+  \texttt{Decimal}, status \texttt{aktywne}, pusta historia. & g017 \\
+\bottomrule
+\end{tabularx}
+}
+
+Porównanie raportów JSON potwierdza, że dokładnie te pięć mutantów
+zmieniło status z \texttt{survived} na \texttt{zapped}.
+
+\textbf{Wnioski.}
+Łączne pokrycie linii i gałęzi całego modułu (\texttt{-{}-cov-branch}) jest identyczne przed
+i po dopisaniu testów P3: \textbf{59\%} (161 instrukcji, 57 niepokrytych,
+54 gałęzie, 3 częściowo pokryte), a w trzech wybranych metodach już
+wcześniej wynosiło 100\%. Nowe testy nie wykonują nowych ścieżek,
+lecz sprawdzają pominięte granice kwot i wynik \texttt{utworz\_konto}.
+Testy mutacyjne ujawniły więc luki w danych testowych i asercjach,
+niewidoczne przy samym pokryciu kodu: wykonanie linii z warunkiem
+\texttt{kwota <= 0} nie oznaczało, że jego granica została sprawdzona.
+Wynik 50\% dla całego modułu wynika głównie z metod spoza zakresu P2;
+ich przetrwałe mutanty są wskazówką do dalszych testów w kolejnych blokach.
+
 \end{document}
