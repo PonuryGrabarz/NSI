@@ -1,4 +1,4 @@
-# P4 — punkt 2: klasy równoważności
+# P4 — punkty 2–4: klasy równoważności, wartości brzegowe i tablica decyzyjna
 
 ## Zakres i podstawa analizy
 
@@ -69,6 +69,41 @@ Metoda ustawia status wskazanego konta na `"aktywne"`. Jeżeli konto nie istniej
 | OK-N2 | Numer istniejącego konta już aktywnego                             | Poprawna — ponowienie operacji | `"1234567895"`, status `"aktywne"`     | Status pozostaje `"aktywne"`; dokumentacja nie przewiduje błędu ponownego odblokowania |
 | OK-N3 | Numer konta nieistniejącego w systemie                             | Niepoprawna                    | `"9876543215"`, konto nieutworzone     | `KontoNieIstnieje`                                                                     |
 
+## 4. Punkt 3 — wartości brzegowe
+
+Podstawa: `P4.pdf` (sekcja 3, podpunkt 3) oraz `sut_dokumentacja.pdf` (sekcje 3, 6.1 i 6.2). Analiza nie korzysta z kodu źródłowego. Pozostałe parametry są poprawne, a numer nieużywany, chyba że wskazano inaczej.
+
+| Klasy | Granica i dane do sprawdzenia | Oczekiwany wynik |
+| --- | --- | --- |
+| UK-N3, UK-N1, UK-N4 | Długość 9, 10 i 11: `"123456789"`, `"1234567895"`, `"12345678950"` | Kolejno: `ValueError`, utworzenie `Konto`, `ValueError` |
+| UK-N3 | Minimalna długość ciągu: `""` | `ValueError` |
+| UK-N5 | Zastąpienie jednej cyfry literą na początku, w środku i na końcu: `"A234567895"`, `"12345A7895"`, `"123456789A"` | Zawsze `ValueError`; sprawdzenie granic pozycji, nie granicy liczbowej |
+| UK-N6, UK-N1 | Cyfra kontrolna tuż poniżej, poprawna i tuż powyżej: `"1234567894"`, `"1234567895"`, `"1234567896"` | Kolejno: `ValueError`, utworzenie `Konto`, `ValueError` |
+| UK-N1 | Skrajne cyfry kontrolne: `"0000000000"` oraz `"9000000009"` | Oba numery poprawne; utworzenie `Konto`, również z zerami wiodącymi |
+| UK-N1, UK-N2 | Pierwsze i drugie utworzenie konta `"1234567895"` w tym samym systemie | Najpierw utworzenie `Konto`, następnie `ValueError` |
+| UK-W1 | Długość nazwy 0 i 1: `""`, `"A"` | Utworzenie konta z podaną nazwą według obecnego opisu; brak określonego maksimum długości |
+| UK-S1 | Brak udokumentowanych granic salda; dane uzupełniające: `Decimal("-0.01")`, `Decimal("0")`, `Decimal("0.01")` oraz pominięcie argumentu | Zapis podanego salda jako `Decimal`; przy pominięciu `Decimal("0")`. Zero nie jest udokumentowaną granicą dopuszczalności |
+| ZK-N3, ZK-N1, ZK-N2 | Ten sam poprawny numer: przed utworzeniem konta, po utworzeniu aktywnego konta i po jego zablokowaniu | Kolejno: `KontoNieIstnieje`, status `"zablokowane"`, status nadal `"zablokowane"` |
+| OK-N3, OK-N1, OK-N2 | Ten sam poprawny numer: konto nie istnieje, istnieje zablokowane, jest już aktywne | Kolejno: `KontoNieIstnieje`, status `"aktywne"`, status nadal `"aktywne"` |
+
+Dla istnienia konta i statusu sprawdzamy przejścia stanów oraz powtórzenie operacji, nie wartości „o jeden mniejsze/większe”. Dla właściciela i salda nie dopisujemy nieudokumentowanych limitów. Limit wypłat 5000 nie dotyczy analizowanych metod.
+
+## 5. Punkt 4 — tablica decyzyjna dla `utworz_konto`
+
+Stałe dane: `wlasciciel="Jan Kowalski"`, `saldo_poczatkowe=1000`. Powodzenie wymaga jednocześnie poprawnej długości, samych cyfr, zgodnej cyfry kontrolnej i braku istniejącego konta.
+
+| Reguła | Długość = 10 | Same cyfry | Poprawna cyfra kontrolna | Konto już istnieje | Przykład numeru i stan | Oczekiwany wynik |
+| --- | --- | --- | --- | --- | --- | --- |
+| D1 | nie | — | — | — | `"123456789"`, brak konta | `ValueError` |
+| D2 | tak | nie | — | — | `"12345A7895"`, brak konta | `ValueError` |
+| D3 | tak | tak | nie | — | `"1234567894"`, brak konta | `ValueError` |
+| D4 | tak | tak | tak | tak | `"1234567895"`, konto wcześniej utworzone | `ValueError` |
+| D5 | tak | tak | tak | nie | `"1234567895"`, brak konta | Utworzenie i zwrócenie `Konto` z podanymi danymi |
+
+„—” oznacza warunek nieistotny dla wyniku danej reguły. Tabela opisuje wymagane zachowanie, nie kolejność walidacji w implementacji. Każdy wiersz stanowi osobny przypadek do późniejszego pokrycia testem.
+
 ## Podsumowanie
 
 Wyznaczono **8 klas dla parametrów `utworz_konto`** (6 dla numeru, 1 dla właściciela, 1 dla salda początkowego) oraz **po 3 klasy dla `zablokuj_konto` i `odblokuj_konto`**, uwzględniające stan wskazanego konta. Łącznie daje to **14 klas z określonym oczekiwaniem**. Kategorie o niepełnym kontrakcie typów opisano osobno jako wymagające doprecyzowania, bez wymyślania nieudokumentowanych wyników.
+
+W punktach 3–4 wskazano wartości brzegowe lub przejścia stanów dla wszystkich 14 klas oraz 5 reguł decyzyjnych tworzenia konta. Podane wyniki są oczekiwaniami ze specyfikacji, nie wynikami uruchomienia testów; wykonanie testów należy do punktu 5.
