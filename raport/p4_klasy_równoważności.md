@@ -1,4 +1,4 @@
-# P4 — punkty 2–4: klasy równoważności, wartości brzegowe i tablica decyzyjna
+# P4 — punkty 2–6: klasy równoważności i testy funkcjonalne
 
 ## Zakres i podstawa analizy
 
@@ -102,8 +102,35 @@ Stałe dane: `wlasciciel="Jan Kowalski"`, `saldo_poczatkowe=1000`. Powodzenie wy
 
 „—” oznacza warunek nieistotny dla wyniku danej reguły. Tabela opisuje wymagane zachowanie, nie kolejność walidacji w implementacji. Każdy wiersz stanowi osobny przypadek do późniejszego pokrycia testem.
 
+## 6. Punkt 5 — testy funkcjonalne
+
+Dodano `tests/test_p4.py`: 30 przypadków opartych na dokumentacji, bez zmian w kodzie SUT. Każdy przypadek korzysta z osobnego systemu, a logger zapisuje w katalogu tymczasowym.
+
+| Test | Pokrycie |
+| --- | --- |
+| `test_utworz_konto_poprawny_numer` | UK-N1, D5; długość 10, cyfry kontrolne 0, 5 i 9, zera wiodące; zwrócony obiekt i dane konta |
+| `test_utworz_konto_niepoprawny_numer` | UK-N3–UK-N6, D1–D3; długości 0, 9 i 11, litery na trzech pozycjach, cyfry kontrolne 4 i 6 oraz reprezentanci klas |
+| `test_utworz_konto_duplikat_uk_n2_d4` | UK-N2, D4; ponowne utworzenie tego samego numeru i zachowanie pierwotnego konta |
+| `test_utworz_konto_wlasciciel_uk_w1` | UK-W1; nazwa typowa, pusta, jednoznakowa, same spacje, polskie znaki i nazwa firmy |
+| `test_utworz_konto_saldo_uk_s1`, `test_utworz_konto_saldo_domyslne_uk_s1` | UK-S1; liczby typu `int`, `float`, `Decimal`, wartości −0,01 / 0 / 0,01 i pominięcie argumentu |
+| `test_zmiana_statusu_i_ponowienie` | ZK-N1–ZK-N3 i OK-N1–OK-N3; brak konta, zmiana statusu i ponowienie operacji |
+
+Uruchomienie: `python3 -m pytest tests/test_p4.py -q` — **30 passed**. Pokryto wszystkie 14 klas, wskazane wartości brzegowe i 5 reguł D1–D5.
+
+Kontrola całego zestawu: `python3 -m pytest -q` — **50 passed, 5 xfailed**. Oczekiwane niepowodzenia dotyczą wcześniejszych testów P2, nie nowych testów P4.
+
+## 7. Punkt 6 — rozbieżności w zakresie testów P4
+
+nieujawniono
+
+## Wnioski — porównanie z testami strukturalnymi
+
+W badanym zakresie podejście czarnoskrzynkowe nie ujawniło nowych usterek niewykrytych w P2–P3. Uzupełniło jednak sprawdzenie kontraktu o błędne numery, granice długości i cyfry kontrolnej, dowolne nazwy właścicieli oraz ponawianie blokady i odblokowania. Samo wykonanie linii i gałęzi nie gwarantuje sprawdzenia tych kategorii danych.
+
+Przyjęcie ujemnego salda początkowego nie stanowi tutaj potwierdzonej rozbieżności: dokumentacja nie ustanawia dla niego dolnej granicy. Wcześniejszą ocenę tego zachowania w P1 należy traktować jako hipotezę wymagającą doprecyzowania specyfikacji. Wynik 30 poprawnych testów dotyczy wyłącznie wybranych metod i danych, nie dowodzi poprawności całego systemu.
+
 ## Podsumowanie
 
 Wyznaczono **8 klas dla parametrów `utworz_konto`** (6 dla numeru, 1 dla właściciela, 1 dla salda początkowego) oraz **po 3 klasy dla `zablokuj_konto` i `odblokuj_konto`**, uwzględniające stan wskazanego konta. Łącznie daje to **14 klas z określonym oczekiwaniem**. Kategorie o niepełnym kontrakcie typów opisano osobno jako wymagające doprecyzowania, bez wymyślania nieudokumentowanych wyników.
 
-W punktach 3–4 wskazano wartości brzegowe lub przejścia stanów dla wszystkich 14 klas oraz 5 reguł decyzyjnych tworzenia konta. Podane wyniki są oczekiwaniami ze specyfikacji, nie wynikami uruchomienia testów; wykonanie testów należy do punktu 5.
+W punktach 3–4 wskazano wartości brzegowe lub przejścia stanów dla wszystkich 14 klas oraz 5 reguł decyzyjnych tworzenia konta. Testy z punktu 5 potwierdziły opisane oczekiwania w sprawdzonych przypadkach; nie ujawniły nowych rozbieżności względem dokumentacji.

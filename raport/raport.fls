@@ -1,4 +1,4 @@
-PWD /home/eviraznva/.config/Claude/scratch-workspaces/883eab06-4075-4052-aa25-a4c8b87a5153/ad660a96-f897-4494-a960-3e066ca2690c/scratch-2026-10-25-2e6727/NSI/raport
+PWD /home/marekm/Projekty/SUT_Bank/NSI/raport
 INPUT /usr/share/texmf-dist/web2c/texmf.cnf
 INPUT /var/lib/texmf/web2c/pdftex/pdflatex.fmt
 INPUT raport.tex
@@ -168,6 +168,12 @@ INPUT /usr/share/texmf-dist/fonts/enc/dvips/lm/lm-mathit.enc
 INPUT /usr/share/texmf-dist/fonts/tfm/public/lm/ec-lmr9.tfm
 INPUT /usr/share/texmf-dist/fonts/tfm/public/lm/ec-lmtt9.tfm
 INPUT /usr/share/texmf-dist/fonts/tfm/public/lm/ec-lmri10.tfm
+INPUT /usr/share/texmf-dist/tex/latex/lm/ts1lmr.fd
+INPUT /usr/share/texmf-dist/tex/latex/lm/ts1lmr.fd
+INPUT /usr/share/texmf-dist/tex/latex/lm/ts1lmr.fd
+INPUT /usr/share/texmf-dist/fonts/tfm/public/lm/ts1-lmr10.tfm
+INPUT /usr/share/texmf-dist/fonts/enc/dvips/lm/lm-ts1.enc
+INPUT /usr/share/texmf-dist/fonts/tfm/public/lm/ec-lmtk10.tfm
 INPUT raport.aux
 INPUT ./raport.out
 INPUT ./raport.out
@@ -178,5 +184,6 @@ INPUT /usr/share/texmf-dist/fonts/type1/public/lm/lmr10.pfb
 INPUT /usr/share/texmf-dist/fonts/type1/public/lm/lmr7.pfb
 INPUT /usr/share/texmf-dist/fonts/type1/public/lm/lmri10.pfb
 INPUT /usr/share/texmf-dist/fonts/type1/public/lm/lmsy10.pfb
+INPUT /usr/share/texmf-dist/fonts/type1/public/lm/lmtk10.pfb
 INPUT /usr/share/texmf-dist/fonts/type1/public/lm/lmtt10.pfb
 INPUT /usr/share/texmf-dist/fonts/type1/public/lm/lmtt9.pfb

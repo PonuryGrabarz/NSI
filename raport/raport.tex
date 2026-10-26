@@ -308,4 +308,148 @@ niewidoczne przy samym pokryciu kodu: wykonanie linii z warunkiem
 Wynik 50\% dla całego modułu wynika głównie z metod spoza zakresu P2;
 ich przetrwałe mutanty są wskazówką do dalszych testów w kolejnych blokach.
 
+\newpage
+\begin{center}
+{\large\bfseries Testy funkcjonalne: klasy równoważności i wartości brzegowe}\\[3pt]
+Blok P3, zajęcia 4 - 26.10.2026\\
+Zespół A
+\end{center}
+
+\textbf{Zakres i metodyka.}
+Wybrano \texttt{utworz\_konto}, \texttt{zablokuj\_konto}
+i \texttt{odblokuj\_konto}. Testy zaprojektowano czarnoskrzynkowo,
+na podstawie dokumentacji SUT, nie implementacji.
+Numer konta musi zawierać 10 cyfr, a ostatnia musi być równa sumie
+pierwszych dziewięciu modulo 10. Domyślne dane: nieużywany numer
+\texttt{1234567895}, właściciel Jan Kowalski, saldo 1000.
+Przy analizie numeru uwzględniono także istnienie i status konta.
+
+\textbf{Klasy równoważności i oczekiwane wyniki.}
+UK oznacza tworzenie konta, ZK blokowanie, OK odblokowanie.
+
+{\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Klasa i reprezentant} & \textbf{Oczekiwany wynik} \\
+\midrule
+UK-N1 & Poprawny numer, konto nie istnieje: \texttt{1234567895}. & Utworzenie i zwrócenie \texttt{Konto}. \\
+UK-N2 & Poprawny numer istniejącego konta: \texttt{1234567895}. & \texttt{ValueError}. \\
+UK-N3 & Numer krótszy niż 10 znaków: \texttt{12345}. & \texttt{ValueError}. \\
+UK-N4 & Numer dłuższy niż 10 znaków: \texttt{123456789012}. & \texttt{ValueError}. \\
+UK-N5 & 10 znaków, w tym niecyfra: \texttt{12345A7895}. & \texttt{ValueError}. \\
+UK-N6 & 10 cyfr, błędna kontrolna: \texttt{1234567890}. & \texttt{ValueError}. \\
+UK-W1 & Dowolna nazwa typu \texttt{str}: Anna Nowak. & Zapis podanej nazwy w koncie. \\
+UK-S1 & Liczbowe saldo początkowe: 1000. & Saldo równe podanej wartości, typu \texttt{Decimal}. \\
+ZK-N1 & Istniejące konto aktywne. & Status \texttt{zablokowane}. \\
+ZK-N2 & Istniejące konto już zablokowane. & Status nadal \texttt{zablokowane}, bez błędu. \\
+ZK-N3 & Konto nie istnieje; numer formalnie poprawny. & \texttt{KontoNieIstnieje}. \\
+OK-N1 & Istniejące konto zablokowane. & Status \texttt{aktywne}. \\
+OK-N2 & Istniejące konto już aktywne. & Status nadal \texttt{aktywne}, bez błędu. \\
+OK-N3 & Konto nie istnieje; numer formalnie poprawny. & \texttt{KontoNieIstnieje}. \\
+\bottomrule
+\end{tabularx}
+}
+
+Łącznie wyznaczono \textbf{14 klas}: 8 dla tworzenia konta i po 3 dla
+blokowania oraz odblokowania. Dla długości innej niż 10 nie rozpatrujemy
+dodatkowo cyfr ani sumy kontrolnej, dzięki czemu klasy numeru są rozłączne.
+
+\textbf{Wartości brzegowe i przejścia stanów.}
+\begin{itemize}
+\setlength{\itemsep}{0pt}
+\item Długość numeru 9/10/11: \texttt{123456789}, \texttt{1234567895},
+  \texttt{12345678950}; wyniki: błąd/sukces/błąd. Pusty numer także daje błąd.
+\item Cyfra kontrolna 4/5/6 dla prefiksu \texttt{123456789}:
+  błąd/sukces/błąd. Skrajne kontrolne 0 i 9:
+  \texttt{0000000000} i \texttt{9000000009} są poprawne.
+\item Litera na początku, w środku i na końcu:
+  \texttt{A234567895}, \texttt{12345A7895}, \texttt{123456789A}; zawsze błąd.
+\item Pierwsze utworzenie numeru kończy się sukcesem, drugie
+  \texttt{ValueError}; pierwotne konto pozostaje niezmienione.
+\item Nazwa o długości 0 i 1 jest przyjmowana zgodnie z opisem
+  ,,dowolna nazwa''. Sprawdzono też spacje, polskie znaki i nazwę firmy.
+\item Saldo: $-0{,}01$, $0$, $0{,}01$ oraz 1000; zapis jako \texttt{Decimal}.
+  Pominięcie argumentu daje 0. Dokumentacja nie określa dolnego ani górnego
+  limitu salda, więc zero nie jest granicą dopuszczalności.
+\item Dla obu zmian statusu: brak konta daje wyjątek, istniejące konto
+  otrzymuje status docelowy, ponowienie nie powoduje błędu.
+\end{itemize}
+
+\newpage
+\textbf{Tablica decyzyjna dla \texttt{utworz\_konto}.}
+Pozostałe parametry są poprawne. Znak ,,--'' oznacza warunek nieistotny
+dla wyniku, nie narzuca kolejności sprawdzania w implementacji.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc l l@{}}
+\toprule
+Reguła & Długość 10 & Same cyfry & Kontrolna OK & Konto istnieje & Wynik & Test \\
+\midrule
+D1 & nie & -- & -- & -- & \texttt{ValueError} & T2 \\
+D2 & tak & nie & -- & -- & \texttt{ValueError} & T2 \\
+D3 & tak & tak & nie & -- & \texttt{ValueError} & T2 \\
+D4 & tak & tak & tak & tak & \texttt{ValueError} & T3 \\
+D5 & tak & tak & tak & nie & obiekt \texttt{Konto} & T1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Testy pokrywające klasy, granice i reguły.}
+Zestaw \texttt{tests/test\_p4.py} zawiera 30 przypadków po parametryzacji.
+Każdy korzysta z nowego systemu; logger zapisuje do katalogu tymczasowego.
+Poniższe nazwy testów mają wspólny prefiks \texttt{test\_}.
+
+{\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{7cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{ID} & \textbf{Nazwa bez prefiksu} & \textbf{Pokrycie i asercje} \\
+\midrule
+T1 & \texttt{utworz\_\allowbreak{}konto\_\allowbreak{}poprawny\_\allowbreak{}numer} &
+UK-N1, D5; 3 numery. Zwrócony i zapisany obiekt, numer, właściciel,
+saldo \texttt{Decimal}, status i historia. \\
+T2 & \texttt{utworz\_\allowbreak{}konto\_\allowbreak{}niepoprawny\_\allowbreak{}numer} &
+UK-N3--N6, D1--D3; 11 numerów. Wyjątek i brak utworzonego konta. \\
+T3 & \texttt{utworz\_\allowbreak{}konto\_\allowbreak{}duplikat\_\allowbreak{}uk\_\allowbreak{}n2\_\allowbreak{}d4} &
+UK-N2, D4; 1 przypadek. Wyjątek, zachowanie obiektu i danych pierwotnego konta. \\
+T4 & \texttt{utworz\_\allowbreak{}konto\_\allowbreak{}wlasciciel\_\allowbreak{}uk\_\allowbreak{}w1} &
+UK-W1; 6 nazw. Zapis nazwy bez zmiany jej treści. \\
+T5 & \texttt{utworz\_\allowbreak{}konto\_\allowbreak{}saldo\_\allowbreak{}uk\_\allowbreak{}s1} &
+UK-S1; 6 wartości typu \texttt{int}, \texttt{float} i \texttt{Decimal},
+w tym $-0{,}01/0/0{,}01$. Typ i wartość zapisanego salda. \\
+T6 & \texttt{utworz\_\allowbreak{}konto\_\allowbreak{}saldo\_\allowbreak{}domyslne\_\allowbreak{}uk\_\allowbreak{}s1} &
+UK-S1; 1 przypadek. Domyślne saldo \texttt{Decimal("0")}. \\
+T7 & \texttt{zmiana\_\allowbreak{}statusu\_\allowbreak{}i\_\allowbreak{}ponowienie} &
+ZK-N1--N3 i OK-N1--N3; 2 scenariusze. Wyjątek przed utworzeniem,
+zmiana statusu i ponowienie; saldo i historia bez zmian. \\
+\bottomrule
+\end{tabularx}
+}
+
+\textbf{Wyniki i rozbieżności.}
+Uruchomienie \texttt{python3 -m pytest tests/test\_p4.py -q}:
+\textbf{30 passed}. Pokryto wszystkie 14 klas, wskazane granice i 5 reguł
+decyzyjnych. Rozbieżności względem dokumentacji w zakresie P4:
+\textbf{nieujawniono}.
+Cały zestaw, \texttt{python3 -m pytest -q}:
+\textbf{50 passed, 5 xfailed}. Pięć oczekiwanych niepowodzeń pochodzi
+z wcześniejszych testów P2, nie z P4. Kod SUT pozostawiono bez zmian.
+
+\textbf{Wnioski: porównanie z testami strukturalnymi.}
+Podejście czarnoskrzynkowe nie ujawniło w badanym zakresie nowych usterek
+niewykrytych w P2--P3. Uzupełniło sprawdzenie kontraktu o błędne numery,
+granice długości i cyfry kontrolnej, dowolne nazwy właścicieli oraz
+ponawianie blokady i odblokowania. Pokrycie linii i gałęzi samo nie
+gwarantuje sprawdzenia tych kategorii danych. Wynik dotyczy wyłącznie
+wybranych metod i przypadków, nie dowodzi poprawności całego systemu.
+
+Przyjęcie ujemnego salda początkowego nie jest tutaj potwierdzoną
+rozbieżnością: dokumentacja nie ustanawia dolnej granicy tego parametru.
+Wcześniejsza ocena tego zachowania w P1 pozostaje hipotezą wymagającą
+doprecyzowania specyfikacji, a nie nowym defektem wykrytym w P4.
+Szczegółowa analiza znajduje się w pliku Markdown P4 w katalogu
+\texttt{raport}, a wykonywalne testy w \texttt{tests/test\_p4.py}.
+
 \end{document}
