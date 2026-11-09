@@ -452,4 +452,70 @@ doprecyzowania specyfikacji, a nie nowym defektem wykrytym w P4.
 Szczegółowa analiza znajduje się w pliku Markdown P4 w katalogu
 \texttt{raport}, a wykonywalne testy w \texttt{tests/test\_p4.py}.
 
+\newpage
+\begin{center}
+{\large\bfseries Testy niefunkcjonalne: obciążenie i współbieżność}\\[3pt]
+Pomiar 09.11.2026\\
+Zespół A
+\end{center}
+
+\textbf{Test współbieżności.}
+100 wątków wykonywało po jednej wpłacie 10 zł na to samo konto,
+zaczynając równocześnie dzięki barierze. Każda z 20 prób korzystała
+z nowego banku z saldem początkowym 10\,000 zł.
+Po zakończeniu wszystkich operacji sprawdzano saldo
+$10\,000 + 100\cdot 10 = 11\,000$ zł oraz 100 wpisów historii
+o typie \texttt{wplata} i kwocie 10 zł.
+\textbf{Przeszło 20/20 prób}; nie wykryto niespójności salda ani historii.
+Serię wykonano skryptem \texttt{scripts/pomiary\_p5.py}, który uruchamia
+kopię testu ze 100 wątkami zamiast 10\,000 w pliku źródłowym.
+
+We wcześniejszych próbach zapisanych w \texttt{testy.log} uzyskano
+72 wyniki poprawne i jeden błąd: przy 100\,000 wątków nie udało się
+utworzyć kolejnego wątku. Było to ograniczenie zasobów, nie wykryta
+niespójność salda. Próby te miały różne konfiguracje i są oceniane osobno.
+
+\textbf{Test obciążeniowy.}
+10\,000 sekwencyjnych wpłat po 10 zł na konto o saldzie początkowym
+10\,000 zł zajęło \textbf{0,034743 s (34,743 ms)}.
+Saldo końcowe wyniosło 110\,000 zł, a historia zawierała 10\,000
+poprawnych wpłat. Czas mierzono za pomocą \texttt{perf\_counter()},
+bez przygotowania danych i sprawdzania wyników.
+
+\textbf{Porównanie czasu i przepustowości.}
+W obu wariantach wykonano po 10\,000 wpłat na to samo konto,
+po 5 prób, naprzemiennie zmieniając kolejność wariantów.
+Każdy pomiar rozpoczynano od salda 10\,000 zł i pustej historii.
+Wariant wielowątkowy wykorzystywał pulę 8 wątków; pomiar obejmował
+także jej utworzenie, obsługę zadań i zamknięcie.
+Przepustowość obliczono jako liczbę operacji podzieloną przez czas:
+\[
+Q=\frac{N}{t},\qquad N=10\,000,\qquad [Q]=\text{operacji/s}.
+\]
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Wariant & Mediana czasu [s] & Mediana przepustowości [op./s]\\
+\midrule
+Sekwencyjnie & 0,023891 & 418\,571,73\\
+8 wątków & 0,192346 & 51\,989,59\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+We wszystkich pomiarach saldo i historia były poprawne.
+Wariant wielowątkowy trwał około \textbf{8,05 razy dłużej}
+i miał odpowiednio niższą przepustowość.
+
+\textbf{Wnioski.}
+Nie wykryto nowych błędów salda niewidocznych w testach funkcjonalnych
+z poprzednich zajęć. Testy niefunkcjonalne pokazały natomiast, że
+8 wątków nie przyspiesza tych krótkich operacji; prawdopodobną przyczyną
+jest narzut obsługi zadań i ograniczenie wykonania przez GIL.
+Poprawne wyniki 20 prób nie dowodzą bezpieczeństwa współbieżnego:
+metoda \texttt{wplac} nie używa blokady, a wynik zależy od przeplotu wątków.
+Pełne wyniki pomiarów zapisano w \texttt{raport/p5/pomiary.txt}.
+
 \end{document}

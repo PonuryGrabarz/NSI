@@ -1,0 +1,65 @@
+Środowisko: Linux-7.3.0-2-cachyos-x86_64-with-glibc2.44; Python 3.14.8
+GIL: True
+SHA256 tests/test_p5.py: 31591ec0f1782b9008317125008f4b37c19704f23ea9a4de5157a4b310e6be52
+Konfiguracja kopii: 20 prób po 100 wątków; pozostałe dwa testy bez zmian.
+Saldo oczekiwane: 11000 (współbieżność), 110000 (obciążenie i porównanie).
+
+============================= test session starts ==============================
+platform linux -- Python 3.14.8, pytest-9.1.1, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/marekm/Projekty/SUT_Bank/NSI
+configfile: pytest.ini
+plugins: anyio-4.15.1, platformdirs-4.13.5
+collecting ... collected 22 items
+
+::test_wplac_wspolbieznie_na_to_samo_konto[1] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[2] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[3] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[4] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[5] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[6] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[7] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[8] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[9] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[10] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[11] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[12] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[13] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[14] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[15] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[16] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[17] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[18] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[19] PASSED
+::test_wplac_wspolbieznie_na_to_samo_konto[20] PASSED
+::test_wplac_obciazenie_10000_operacji 
+P5, punkt 3: 10000 sekwencyjnych wpłat po 10; czas wykonania: 0.034743 s (34.743 ms); saldo końcowe: 110000.
+PASSED
+::test_wplac_porownanie_sekwencyjnie_i_wielowatkowo 
+P5, punkty 4 i 5, próba 1/5:
+sekwencyjnie: 0.023891 s; przepustowość: 418571.73 operacji/s; saldo: 110000; wpisy historii: 10000
+wielowątkowo: 0.197494 s; przepustowość: 50634.38 operacji/s; saldo: 110000; wpisy historii: 10000
+
+P5, punkty 4 i 5, próba 2/5:
+wielowątkowo: 0.192346 s; przepustowość: 51989.59 operacji/s; saldo: 110000; wpisy historii: 10000
+sekwencyjnie: 0.046475 s; przepustowość: 215170.20 operacji/s; saldo: 110000; wpisy historii: 10000
+
+P5, punkty 4 i 5, próba 3/5:
+sekwencyjnie: 0.021734 s; przepustowość: 460107.74 operacji/s; saldo: 110000; wpisy historii: 10000
+wielowątkowo: 0.156994 s; przepustowość: 63696.85 operacji/s; saldo: 110000; wpisy historii: 10000
+
+P5, punkty 4 i 5, próba 4/5:
+wielowątkowo: 0.232086 s; przepustowość: 43087.43 operacji/s; saldo: 110000; wpisy historii: 10000
+sekwencyjnie: 0.032514 s; przepustowość: 307560.84 operacji/s; saldo: 110000; wpisy historii: 10000
+
+P5, punkty 4 i 5, próba 5/5:
+sekwencyjnie: 0.021556 s; przepustowość: 463916.18 operacji/s; saldo: 110000; wpisy historii: 10000
+wielowątkowo: 0.174686 s; przepustowość: 57245.50 operacji/s; saldo: 110000; wpisy historii: 10000
+
+Mediany z 5 prób po 10000 wpłat: sekwencyjnie 0.023891 s; wielowątkowo (8 wątków) 0.192346 s. Stosunek czasu wielowątkowego do sekwencyjnego: 8.05.
+Mediana przepustowości, sekwencyjnie: 418571.73 operacji/s.
+Mediana przepustowości, wielowątkowo: 51989.59 operacji/s.
+PASSED
+
+- generated xml file: /home/marekm/Projekty/SUT_Bank/NSI/raport/p5/pomiary.xml -
+============================== 22 passed in 1.88s ==============================

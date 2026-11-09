@@ -1,13 +1,35 @@
 # Uruchomienie testów
 
+## P5 — aktualizacja wspólnego raportu
+
+Raport zgodny z `P5.pdf`: [`raport/raport.pdf`](raport/raport.pdf),
+źródło: `raport/raport.tex`. Nowe wyniki z 9 listopada 2026 r.:
+
+- Kontrolowana seria: **20/20 prób współbieżności przeszło**, po 100 wątków.
+- 10 000 sekwencyjnych wpłat: **0,034743 s**.
+- Porównanie 10 000 wpłat, mediany 5 prób: sekwencyjnie **0,023891 s**
+  i **418 571,73 op./s**; 8 wątków: **0,192346 s** i **51 989,59 op./s**.
+- Nie wykryto niespójności salda; wielowątkowość nie przyspieszyła wpłat.
+
+Odtworzenie: `python3 scripts/pomiary_p5.py`. Skrypt uruchamia tymczasową
+kopię testu ze 100 wątkami i 20 powtórzeniami, bez zmiany testów źródłowych
+ani SUT. Pozostałe dwa testy kopiuje bez zmian. Pełny zapis pomiarów,
+SHA256 źródłowego testu i wyniki JUnit: `raport/p5/pomiary.txt`
+i `raport/p5/pomiary.xml`. Kolejne uruchomienie nadpisuje te wyniki.
+Wyniki historyczne poniżej dotyczą innych uruchomień, a `testy.log`
+także innej wersji Pythona (3.12.15); nie łączymy ich w jedną serię.
+
 ## P5 — punkt 1: współbieżne wpłaty
 
 Test `tests/test_p5.py::test_wplac_wspolbieznie_na_to_samo_konto` uruchamia
-100 wątków, z których każdy wywołuje `wplac` dla konta A z kwotą `Decimal("10")`.
+obecnie 10 000 wątków, z których każdy wywołuje `wplac` dla konta A
+z kwotą `Decimal("10")`. To inna konfiguracja niż kontrolowane 100 wątków
+w pomiarze raportowym; może osiągnąć limit zasobów środowiska.
 Bariera synchronizuje start wpłat, a zakończenie wszystkich zadań jest sprawdzane
 przed asercjami. Wyjątki z wątków powodują niepowodzenie testu.
 
-Oczekiwane saldo: **10 000 + 100 × 10 = 11 000**. Dodatkowo test sprawdza
+Oczekiwane saldo bieżącego testu: **10 000 + 10 000 × 10 = 110 000**.
+Dodatkowo test sprawdza
 liczbę i typ nowych wpisów historii oraz ich kwoty. Logger pozostaje włączony;
 fixture `bank` izoluje ewentualne logi w katalogu tymczasowym.
 
@@ -21,7 +43,7 @@ niekorzystnym przeplocie wątków. Bariera nie wymusza takiego przeplotu wewnąt
 metody, dlatego poprawny wynik pojedynczego uruchomienia nie dowodzi jej
 bezpieczeństwa współbieżnego. Nie zmieniono kodu SUT ani nie dodano blokady
 w teście, która ukrywałaby ewentualny problem. Wielokrotne uruchomienia i pomiary
-wydajności należą do kolejnych punktów zadania.
+wydajności opisano w kolejnych punktach oraz w aktualizacji raportu powyżej.
 
 ## P5 — punkt 2: wielokrotne uruchomienie
 
