@@ -34,6 +34,124 @@ lub limitu wątków środowiska, a nie wykrytą niespójność salda. Próby obe
 zmiany liczby wątków; log nie podaje jej dla udanych uruchomień. Nie wykryto
 utraty aktualizacji, ale wyniki nie dowodzą braku błędów współbieżności.
 
+## P5 — punkt 3: test obciążeniowy
+
+Test `tests/test_p5.py::test_wplac_obciazenie_10000_operacji` wykonuje
+**10 000 sekwencyjnych wpłat** po `Decimal("10")` na konto A. Czas mierzy
+`time.perf_counter()` bezpośrednio przed pętlą i po niej. Pomiar obejmuje
+wywołania metody `wplac` wraz z dekoratorem loggera, aktualizacją salda
+i dodawaniem historii. Tworzenie banku i kont, asercje oraz wypisanie wyniku
+są poza pomiarem. Logger pozostaje włączony; poprawne wpłaty nie zapisują
+awarii do pliku.
+
+Test sprawdza saldo **10 000 + 10 000 × 10 = 110 000**, liczbę nowych
+wpisów historii oraz ich typ i kwotę. Nie narzuca limitu czasu, ponieważ
+zadanie wymaga pomiaru, a nie spełnienia określonego progu wydajności.
+
+Uruchomienie samego punktu 3 z widocznym wynikiem (`-s` wyłącza przechwytywanie
+komunikatów przez pytest):
+
+```bash
+uv run --with-requirements requirements-test.txt pytest tests/test_p5.py::test_wplac_obciazenie_10000_operacji -v -s
+```
+
+Przy zainstalowanych zależnościach można użyć `python3 -m pytest` zamiast
+`uv run --with-requirements requirements-test.txt pytest`.
+
+Pomiar kontrolny z 9 listopada 2026 r. (Linux, Python 3.14.8, pytest 9.1.1):
+**0,051550 s (51,550 ms)** dla 10 000 wpłat. Test zakończył się `PASSED`,
+saldo wyniosło `110000`, a historia zawierała 10 000 poprawnych wpłat.
+Uzyskano go poleceniem:
+
+```bash
+.venv/bin/python -m pytest tests/test_p5.py::test_wplac_obciazenie_10000_operacji -v -s
+```
+
+Czas wypisany przez test dotyczy samej pętli operacji. Czas w końcowym
+podsumowaniu pytest obejmuje również narzut uruchomienia testu i ma inny
+zakres. Wynik zależy od środowiska i jego aktualnego obciążenia; pojedynczy
+pomiar nie określa maksymalnej wydajności systemu.
+
+## P5 — punkt 4: porównanie wykonania sekwencyjnego i wielowątkowego
+
+Test `tests/test_p5.py::test_wplac_porownanie_sekwencyjnie_i_wielowatkowo`
+porównuje **10 000 wpłat po `Decimal("10")`** wykonanych sekwencyjnie
+i przez `ThreadPoolExecutor(max_workers=8)`. Każda wpłata jest osobnym
+zadaniem puli; liczba wątków jest ograniczona do 8.
+
+Wykonywanych jest pięć prób każdego wariantu, z naprzemienną kolejnością.
+Każdy pomiar korzysta z nowego banku i konta o saldzie `10000` oraz pustej
+historii. Przygotowanie konta, asercje i wypisywanie wyników są poza pomiarem
+`perf_counter()`. Wariant wielowątkowy obejmuje utworzenie puli, zlecenie
+10 000 zadań, odebranie wyników oraz zamknięcie puli. Wyjątki z wątków
+są przekazywane do testu przez `Future.result()`.
+
+Uruchomienie:
+
+```bash
+.venv/bin/python -m pytest tests/test_p5.py::test_wplac_porownanie_sekwencyjnie_i_wielowatkowo -v -s
+```
+
+Wyniki pomiaru z 9 listopada 2026 r. (Linux, Python 3.14.8 z włączonym GIL,
+pytest 9.1.1):
+
+| Próba | Sekwencyjnie [s] | Wielowątkowo, 8 wątków [s] |
+| ----- | ---------------: | ------------------------: |
+| 1 | 0,047562 | 0,164263 |
+| 2 | 0,026527 | 0,180133 |
+| 3 | 0,023625 | 0,158315 |
+| 4 | 0,038357 | 0,191505 |
+| 5 | 0,034041 | 0,160227 |
+| **Mediana** | **0,034041** | **0,164263** |
+
+Stosunek median `czas_wielowątkowy / czas_sekwencyjny` wyniósł **4,83**:
+w tym pomiarze wariant wielowątkowy trwał około 4,83 razy dłużej.
+Test zakończył się `PASSED`; w każdym z dziesięciu pomiarów saldo wyniosło
+`110000`, a historia zawierała 10 000 wpisów o prawidłowym typie i kwocie.
+
+Wniosek: zastosowanie 8 wątków w tym wariancie nie przyspieszyło wpłat.
+Prawdopodobnym wyjaśnieniem jest narzut obsługi wielu krótkich zadań przez
+pulę; sam pomiar nie rozdziela kosztów poszczególnych mechanizmów.
+Wynik dotyczy podanej konfiguracji i zakresu pomiaru, a kolejne uruchomienia
+mogą dać inne czasy. Test nie wymaga, aby którykolwiek wariant był szybszy.
+Poprawne salda w tych próbach nie dowodzą bezpieczeństwa współbieżnego
+metody `wplac`, która nadal nie ma blokady.
+
+## P5 — punkt 5: przepustowość obu wariantów
+
+Test porównawczy z punktu 4 oblicza teraz również przepustowość:
+
+```text
+przepustowość [operacji/s] = liczba wykonanych operacji / czas wykonania [s]
+```
+
+Jedna operacja oznacza jedną wpłatę. Dla każdej próby test dzieli 10 000
+przez zmierzony czas, zachowując pełną precyzję obliczeń; dopiero wynik
+wyświetla z dwoma miejscami po przecinku. Podsumowanie podaje medianę
+przepustowości z pięciu prób osobno dla każdego wariantu.
+Pomiar wielowątkowy obejmuje także obsługę puli i zadań, zgodnie z punktem 4.
+
+Uruchomienie pomiaru czasu i przepustowości:
+
+```bash
+.venv/bin/python -m pytest tests/test_p5.py::test_wplac_porownanie_sekwencyjnie_i_wielowatkowo -v -s
+```
+
+Nowy pomiar z 9 listopada 2026 r. (Linux, Python 3.14.8, pytest 9.1.1;
+10 000 wpłat w każdej próbie):
+
+| Wariant | Mediana czasu [s] | Mediana przepustowości [operacji/s] |
+| ------- | ----------------: | --------------------------------: |
+| Sekwencyjnie | 0,030119 | 332 020,68 |
+| Wielowątkowo, 8 wątków | 0,189752 | 52 700,30 |
+
+W tym pomiarze wariant sekwencyjny miał około **6,30 razy większą
+przepustowość**. Są to wyniki nowego uruchomienia, dlatego czasy różnią się
+od zapisanych w punkcie 4. Test zakończył się `PASSED`; we wszystkich
+dziesięciu pomiarach saldo wyniosło `110000`, a historia zawierała
+10 000 poprawnych wpłat. Wyniki zależą od konfiguracji i obciążenia
+środowiska; nie określają maksymalnej przepustowości systemu.
+
 ## Wszystkie testy
 
 Z katalogu głównego repozytorium, Python 3.14:
