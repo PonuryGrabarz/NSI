@@ -1,5 +1,41 @@
 # Uruchomienie testów
 
+## P5 — punkt 1: współbieżne wpłaty
+
+Test `tests/test_p5.py::test_wplac_wspolbieznie_na_to_samo_konto` uruchamia
+100 wątków, z których każdy wywołuje `wplac` dla konta A z kwotą `Decimal("10")`.
+Bariera synchronizuje start wpłat, a zakończenie wszystkich zadań jest sprawdzane
+przed asercjami. Wyjątki z wątków powodują niepowodzenie testu.
+
+Oczekiwane saldo: **10 000 + 100 × 10 = 11 000**. Dodatkowo test sprawdza
+liczbę i typ nowych wpisów historii oraz ich kwoty. Logger pozostaje włączony;
+fixture `bank` izoluje ewentualne logi w katalogu tymczasowym.
+
+```bash
+uv run --with-requirements requirements-test.txt pytest tests/test_p5.py -v
+```
+
+Metoda `wplac` aktualizuje saldo bez blokady. Operacja `konto.saldo += kwota`
+jest operacją odczytu, obliczenia i zapisu, więc może utracić aktualizację przy
+niekorzystnym przeplocie wątków. Bariera nie wymusza takiego przeplotu wewnątrz
+metody, dlatego poprawny wynik pojedynczego uruchomienia nie dowodzi jej
+bezpieczeństwa współbieżnego. Nie zmieniono kodu SUT ani nie dodano blokady
+w teście, która ukrywałaby ewentualny problem. Wielokrotne uruchomienia i pomiary
+wydajności należą do kolejnych punktów zadania.
+
+## P5 — punkt 2: wielokrotne uruchomienie
+
+W `testy.log` zapisano wyniki 73 uruchomień testu: **72 zakończyły się
+`PASSED`, a 1 — `FAILED`** (ostatnie ma status `PASSED`, bez końcowego
+podsumowania pytest). We wszystkich poprawnie wykonanych próbach saldo
+końcowe było zgodne z oczekiwaniem. Jedyna porażka wystąpiła przy 100 000
+wątków: `RuntimeError: can't start new thread` oznacza wyczerpanie zasobów
+lub limitu wątków środowiska, a nie wykrytą niespójność salda. Próby obejmowały
+zmiany liczby wątków; log nie podaje jej dla udanych uruchomień. Nie wykryto
+utraty aktualizacji, ale wyniki nie dowodzą braku błędów współbieżności.
+
+## Wszystkie testy
+
 Z katalogu głównego repozytorium, Python 3.14:
 
 ```bash
