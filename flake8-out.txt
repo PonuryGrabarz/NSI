@@ -1,0 +1,49 @@
+  uvx flake8 .
+./scripts/pokrycie_p2.py:12:80: E501 line too long (81 > 79 characters)
+./scripts/pokrycie_p2.py:18:80: E501 line too long (86 > 79 characters)
+./scripts/pokrycie_p2.py:29:80: E501 line too long (81 > 79 characters)
+./scripts/pokrycie_p2.py:36:80: E501 line too long (105 > 79 characters)
+./scripts/pokrycie_p2.py:40:80: E501 line too long (86 > 79 characters)
+./scripts/pokrycie_p2.py:41:80: E501 line too long (82 > 79 characters)
+./scripts/pokrycie_p2.py:43:80: E501 line too long (81 > 79 characters)
+./scripts/pokrycie_p2.py:48:80: E501 line too long (136 > 79 characters)
+./scripts/pokrycie_p2.py:53:80: E501 line too long (93 > 79 characters)
+./scripts/pomiary_p5.py:21:80: E501 line too long (90 > 79 characters)
+./scripts/pomiary_p5.py:31:80: E501 line too long (86 > 79 characters)
+./scripts/pomiary_p5.py:38:80: E501 line too long (87 > 79 characters)
+./scripts/pomiary_p5.py:45:80: E501 line too long (81 > 79 characters)
+./scripts/pomiary_p5.py:46:80: E501 line too long (84 > 79 characters)
+./tests/test_p2.py:11:80: E501 line too long (84 > 79 characters)
+./tests/test_p2.py:23:80: E501 line too long (119 > 79 characters)
+./tests/test_p2.py:26:1: W293 blank line contains whitespace
+./tests/test_p2.py:28:1: W293 blank line contains whitespace
+./tests/test_p2.py:30:1: W293 blank line contains whitespace
+./tests/test_p2.py:31:80: E501 line too long (81 > 79 characters)
+./tests/test_p2.py:32:1: W293 blank line contains whitespace
+./tests/test_p2.py:34:1: W293 blank line contains whitespace
+./tests/test_p2.py:36:1: W293 blank line contains whitespace
+./tests/test_p2.py:38:80: E501 line too long (96 > 79 characters)
+./tests/test_p2.py:39:80: E501 line too long (117 > 79 characters)
+./tests/test_p2.py:45:1: W293 blank line contains whitespace
+./tests/test_p2.py:53:1: W293 blank line contains whitespace
+./tests/test_p2.py:60:1: W293 blank line contains whitespace
+./tests/test_p2.py:69:80: E501 line too long (95 > 79 characters)
+./tests/test_p2.py:84:80: E501 line too long (94 > 79 characters)
+./tests/test_p2.py:93:80: E501 line too long (114 > 79 characters)
+./tests/test_p2.py:97:80: E501 line too long (98 > 79 characters)
+./tests/test_p2.py:124:1: W391 blank line at end of file
+./tests/test_p4.py:78:80: E501 line too long (81 > 79 characters)
+./tests/test_p4.py:90:80: E501 line too long (86 > 79 characters)
+./tests/test_p4.py:112:80: E501 line too long (83 > 79 characters)
+./tests/test_p4.py:113:80: E501 line too long (83 > 79 characters)
+./tests/test_p5.py:29:80: E501 line too long (81 > 79 characters)
+./tests/test_p5.py:121:80: E501 line too long (81 > 79 characters)
+./tests/test_p5.py:153:1: W293 blank line contains whitespace
+./zespol_A.py:40:80: E501 line too long (88 > 79 characters)
+./zespol_A.py:51:80: E501 line too long (84 > 79 characters)
+./zespol_A.py:85:80: E501 line too long (81 > 79 characters)
+./zespol_A.py:99:30: F541 f-string is missing placeholders
+./zespol_A.py:127:80: E501 line too long (82 > 79 characters)
+./zespol_A.py:170:40: F541 f-string is missing placeholders
+./zespol_A.py:196:80: E501 line too long (82 > 79 characters)
+./zespol_A.py:233:80: E501 line too long (83 > 79 characters)

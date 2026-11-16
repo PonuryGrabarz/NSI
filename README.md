@@ -5,30 +5,29 @@
 Wyniki dla `zespol_A.py` (16 listopada 2026 r., Radon 6.0.1),
 bez uruchamiania ani modyfikowania kodu SUT:
 
-| Metoda | Złożoność cyklomatyczna |
-| ------ | ---------------------: |
-| `ZewnetrznyProcesor.__init__` | 2 |
-| `ZewnetrznyProcesor.wyslij_przelew` | 3 |
-| `Konto.__init__` | 1 |
-| `Konto.dodaj_wpis` | 2 |
-| `BankSystem.__init__` | 1 |
-| `BankSystem._numer_poprawny` | 5 |
-| `BankSystem.utworz_konto` | 3 |
-| `BankSystem._pobierz_konto` | 2 |
-| `BankSystem.zablokuj_konto` | 1 |
-| `BankSystem.odblokuj_konto` | 1 |
-| `BankSystem._suma_dzisiejszych_wyplat` | 4 |
-| `BankSystem.wplac` | 3 |
-| `BankSystem.wyplac` | 3 |
-| `BankSystem.przelew` | 5 |
-| `BankSystem.nalicz_odsetki` | 2 |
-| `BankSystem.historia_w_okresie` | 3 |
-| `BankSystem.wyciag_miesieczny` | 6 |
-| `BankSystem.przelew_zewnetrzny` | 5 |
+| Metoda                                 | Złożoność cyklomatyczna |
+| -------------------------------------- | ----------------------: |
+| `ZewnetrznyProcesor.__init__`          |                       2 |
+| `ZewnetrznyProcesor.wyslij_przelew`    |                       3 |
+| `Konto.__init__`                       |                       1 |
+| `Konto.dodaj_wpis`                     |                       2 |
+| `BankSystem.__init__`                  |                       1 |
+| `BankSystem._numer_poprawny`           |                       5 |
+| `BankSystem.utworz_konto`              |                       3 |
+| `BankSystem._pobierz_konto`            |                       2 |
+| `BankSystem.zablokuj_konto`            |                       1 |
+| `BankSystem.odblokuj_konto`            |                       1 |
+| `BankSystem._suma_dzisiejszych_wyplat` |                       4 |
+| `BankSystem.wplac`                     |                       3 |
+| `BankSystem.wyplac`                    |                       3 |
+| `BankSystem.przelew`                   |                       5 |
+| `BankSystem.nalicz_odsetki`            |                       2 |
+| `BankSystem.historia_w_okresie`        |                       3 |
+| `BankSystem.wyciag_miesieczny`         |                       6 |
+| `BankSystem.przelew_zewnetrzny`        |                       5 |
 
 **Indeks utrzymywalności całego pliku (MI): 42,55/100, kategoria A Radona.**
-Wszystkie metody mieszczą się w przedziale 1–10 (funkcje proste według
-progów z instrukcji); niska złożoność nie dowodzi braku usterek.
+Wszystkie metody mieszczą się w przedziale 1–10 niska złożoność nie dowodzi braku usterek.
 
 Odtworzenie pomiaru:
 
@@ -36,6 +35,22 @@ Odtworzenie pomiaru:
 uv tool run --from radon==6.0.1 radon cc zespol_A.py -s -a
 uv tool run --from radon==6.0.1 radon mi zespol_A.py -s
 ```
+
+## Projekt 6 — punkt 2: metody o najwyższej złożoności
+
+Na podstawie pomiaru Radon 6.0.1 i odczytu `zespol_A.py`:
+
+| Metoda `BankSystem`  |  CC | Co konkretnie podnosi złożoność                                                                                                                          |
+| -------------------- | --: | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wyciag_miesieczny`  |   6 | Pętla po historii, `if` filtrujący rok i miesiąc z operatorem `and` oraz zagnieżdżone `if`/`elif` rozróżniające wpływy i wypływy: łącznie 5 decyzji + 1. |
+| `_numer_poprawny`    |   5 | Jeden `if` z dwoma operatorami `or` (typ, długość, cyfry) oraz iteracja w wyrażeniu listowym konwertującym cyfry: 4 decyzje + 1.                         |
+| `przelew`            |   5 | Cztery warunki `if`: blokada konta źródłowego, niedodatnia kwota, brak środków i przekroczenie limitu 1 000 000: 4 decyzje + 1.                          |
+| `przelew_zewnetrzny` |   5 | Trzy warunki `if`: blokada konta źródłowego, niedodatnia kwota i brak środków; dodatkowo `or` przy wyborze procesora: 4 decyzje + 1.                     |
+
+Najbardziej złożony jest `wyciag_miesieczny`: łączy filtrowanie historii
+z klasyfikacją operacji wewnątrz pętli. Zagnieżdżenie utrudnia czytanie,
+ale nie daje osobnych punktów CC poza policzonymi decyzjami. Wszystkie te
+metody pozostają w przedziale 1–10
 
 ## P5 — aktualizacja wspólnego raportu
 
@@ -154,14 +169,14 @@ Uruchomienie:
 Wyniki pomiaru z 9 listopada 2026 r. (Linux, Python 3.14.8 z włączonym GIL,
 pytest 9.1.1):
 
-| Próba | Sekwencyjnie [s] | Wielowątkowo, 8 wątków [s] |
-| ----- | ---------------: | ------------------------: |
-| 1 | 0,047562 | 0,164263 |
-| 2 | 0,026527 | 0,180133 |
-| 3 | 0,023625 | 0,158315 |
-| 4 | 0,038357 | 0,191505 |
-| 5 | 0,034041 | 0,160227 |
-| **Mediana** | **0,034041** | **0,164263** |
+| Próba       | Sekwencyjnie [s] | Wielowątkowo, 8 wątków [s] |
+| ----------- | ---------------: | -------------------------: |
+| 1           |         0,047562 |                   0,164263 |
+| 2           |         0,026527 |                   0,180133 |
+| 3           |         0,023625 |                   0,158315 |
+| 4           |         0,038357 |                   0,191505 |
+| 5           |         0,034041 |                   0,160227 |
+| **Mediana** |     **0,034041** |               **0,164263** |
 
 Stosunek median `czas_wielowątkowy / czas_sekwencyjny` wyniósł **4,83**:
 w tym pomiarze wariant wielowątkowy trwał około 4,83 razy dłużej.
@@ -199,10 +214,10 @@ Uruchomienie pomiaru czasu i przepustowości:
 Nowy pomiar z 9 listopada 2026 r. (Linux, Python 3.14.8, pytest 9.1.1;
 10 000 wpłat w każdej próbie):
 
-| Wariant | Mediana czasu [s] | Mediana przepustowości [operacji/s] |
-| ------- | ----------------: | --------------------------------: |
-| Sekwencyjnie | 0,030119 | 332 020,68 |
-| Wielowątkowo, 8 wątków | 0,189752 | 52 700,30 |
+| Wariant                | Mediana czasu [s] | Mediana przepustowości [operacji/s] |
+| ---------------------- | ----------------: | ----------------------------------: |
+| Sekwencyjnie           |          0,030119 |                          332 020,68 |
+| Wielowątkowo, 8 wątków |          0,189752 |                           52 700,30 |
 
 W tym pomiarze wariant sekwencyjny miał około **6,30 razy większą
 przepustowość**. Są to wyniki nowego uruchomienia, dlatego czasy różnią się
