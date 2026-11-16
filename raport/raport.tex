@@ -516,4 +516,143 @@ jest narzut obsługi zadań i ograniczenie wykonania przez GIL.
 Poprawne wyniki 20 prób nie dowodzą bezpieczeństwa współbieżnego:
 metoda \texttt{wplac} nie używa blokady, a wynik zależy od przeplotu wątków.
 
+\newpage
+\begin{center}
+{\large\bfseries Analiza statyczna: metryki i przegląd kodu}\\[3pt]
+Blok P4, zajęcia 6 - 16.11.2026\\
+Zespół A
+\end{center}
+
+\textbf{Złożoność cyklomatyczna (CC).}
+Tabela obejmuje wszystkie 18 metod, bez zbiorczych wyników klas.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Metoda & CC\\
+\midrule
+\texttt{ZewnetrznyProcesor.\_\_init\_\_} & 2\\
+\texttt{ZewnetrznyProcesor.wyslij\_przelew} & 3\\
+\texttt{Konto.\_\_init\_\_} & 1\\
+\texttt{Konto.dodaj\_wpis} & 2\\
+\texttt{BankSystem.\_\_init\_\_} & 1\\
+\texttt{BankSystem.\_numer\_poprawny} & 5\\
+\texttt{BankSystem.utworz\_konto} & 3\\
+\texttt{BankSystem.\_pobierz\_konto} & 2\\
+\texttt{BankSystem.zablokuj\_konto} & 1\\
+\texttt{BankSystem.odblokuj\_konto} & 1\\
+\texttt{BankSystem.\_suma\_dzisiejszych\_wyplat} & 4\\
+\texttt{BankSystem.wplac} & 3\\
+\texttt{BankSystem.wyplac} & 3\\
+\texttt{BankSystem.przelew} & 5\\
+\texttt{BankSystem.nalicz\_odsetki} & 2\\
+\texttt{BankSystem.historia\_w\_okresie} & 3\\
+\texttt{BankSystem.wyciag\_miesieczny} & 6\\
+\texttt{BankSystem.przelew\_zewnetrzny} & 5\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Indeks utrzymywalności całego pliku: 42,55/100 (kategoria A Radona).}
+Wyższy MI oznacza łatwiejsze utrzymanie; wynik nie spada poniżej progu 20. Wszystkie metody mają CC w przedziale 1--10,
+czyli są proste według progów z instrukcji. 
+Pomiar można odtworzyć poleceniami
+\texttt{radon cc zespol\_A.py -s -a} oraz
+\texttt{radon mi zespol\_A.py -s}.
+
+Najwyższy wynik ma \texttt{wyciag\_miesieczny} (6): pętla po historii,
+warunek roku i miesiąca z \texttt{and} oraz zagnieżdżone
+\texttt{if}/\texttt{elif} klasyfikujące wpływy i wypływy.
+W \texttt{\_numer\_poprawny} (5) dochodzą dwa operatory \texttt{or}
+i iteracja w wyrażeniu listowym. \texttt{przelew} (5) ma cztery warunki:
+blokadę źródła, dodatniość kwoty, dostępne środki i limit.
+\texttt{przelew\_zewnetrzny} (5) ma trzy warunki i operator \texttt{or}
+wybierający procesor. Zagnieżdżenie utrudnia czytanie wyciągu,
+ale nie dodaje punktów CC poza samymi decyzjami.
+
+\textbf{Uwagi Flake8 dotyczące SUT.}
+
+{\small
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+Kod & Linie & Ocena i uzasadnienie\\
+\midrule
+F541 & 99, 170 & Zasadne: podwójne klamry w f-stringach wyświetlają
+dosłowne \texttt{\{numer\}} i \texttt{\{numer\_z\}} zamiast numerów kont.\\
+E501 & 40, 51, 85, 127, 196, 233 & Zasadne względem domyślnego limitu 79 znaków;
+to uwagi o formatowaniu, nie dowód błędu działania.\\
+\bottomrule
+\end{tabularx}
+}
+
+\newpage
+\textbf{Ocena pozostałych ostrzeżeń.}
+Flake8 uruchomiono na całym repozytorium, dlatego pozostałe 40 zgłoszeń
+dotyczy testów i skryptów: E501 (długie linie), W293 (białe znaki
+w pustych liniach) i W391 (pusta linia na końcu pliku).
+Są zasadne jako uwagi o stylu, lecz nie są usterkami SUT.
+Nie wskazano fałszywych alarmów; uwaga o stylu nie staje się fałszywa
+tylko dlatego, że nie wpływa na obliczenia.
+
+\textbf{Obserwacje z ręcznego przeglądu.}
+Notatki obu osób wskazują brak kontroli wypłat i problemy wyciągu.
+Łącznie zapisano następujące uwagi:
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+\item \texttt{wyplac} (l.~148--161) nie sprawdza dostępnego salda ani
+limitu dziennego. Stała \texttt{LIMIT\_\allowbreak{}DZIENNY\_\allowbreak{}WYPLAT} i pomocnik
+\texttt{\_suma\_dzisiejszych\_wyplat} istnieją, ale nie są tu używane.
+\item \texttt{nalicz\_odsetki} (l.~199) wykonuje
+\texttt{range(miesiace - 1)}: dla jednego miesiąca nie naliczy odsetek,
+a dla dwunastu zrobi to jedenaście razy. Brakuje też walidacji liczby miesięcy.
+\item \texttt{wyciag\_miesieczny} (l.~221--233) zwraca bieżące saldo
+jako \texttt{saldo\_koncowe}, nawet dla historycznego miesiąca.
+W sumie wypłat pomija typ \texttt{przelew\_zewnetrzny}.
+\item W \texttt{przelew} (l.~181) limit 1\,000\,000 dotyczy pojedynczej
+operacji, choć komunikat nazywa go dziennym. Nie ma sumowania przelewów
+z danego dnia; znaczenie limitu wymaga doprecyzowania w specyfikacji.
+\item Wspólna blokada chroni tylko przelew wewnętrzny.
+Wpłaty, wypłaty i przelewy zewnętrzne zmieniają te same dane bez niej,
+co stwarza ryzyko niespójności przy równoległych operacjach.
+\item Podwójne klamry w komunikatach (l.~99, 170) zauważono też
+w przeglądzie. Brak kontroli skończoności kwot pozwala np. dopisać
+dodatnią nieskończoność do salda przez \texttt{wplac}.
+\end{itemize}
+
+\textbf{Porównanie z wcześniejszymi testami.}
+Metody o najwyższym CC tylko częściowo pokrywają się z tymi,
+w których testy ujawniły problemy.
+
+\texttt{przelew} (CC 5) ma błąd komunikatu potwierdzony testem P2
+oznaczonym \texttt{xfail(strict=True)}. Analiza mutacyjna ujawniła także
+brak sprawdzenia jednego grosza i kwoty równej limitowi. Były to luki
+w testach, nie potwierdzone błędy oryginalnej implementacji.
+\texttt{wyciag\_miesieczny} (CC 6) już w P1 przyjmował miesiąc 13.
+Uwagi o saldzie historycznym i pomijaniu przelewów zewnętrznych wynikają
+z przeglądu; dotychczasowe testy automatyczne ich nie sprawdzają.
+
+Walidacja \texttt{\_numer\_poprawny} (CC 5), wywoływana przy tworzeniu
+konta, była objęta testami P4. Cały zestaw P4 dał 30 poprawnych wyników
+bez rozbieżności w badanym zakresie.
+Dla \texttt{przelew\_\allowbreak{}zewnetrzny} (CC 5) wymuszona awaria procesora
+w P1 była oczekiwanym zdarzeniem testowym.
+
+Poważne usterki występują też przy niskim CC.
+\texttt{wyplac} (3) ma cztery oczekiwane niepowodzenia P2 związane
+z saldem i limitem, mimo pełnego pokrycia instrukcji i gałęzi.
+Brakujące kontrole nie tworzą gałęzi, które coverage mógłby zmierzyć.
+\texttt{nalicz\_odsetki} (2) w P1 zwróciło 290,52 zł zamiast 291,97 zł
+po 12 miesiącach, co odpowiada błędnemu zakresowi pętli.
+Z kolei \texttt{wplac} (3) przeszło 20/20 kontrolowanych prób P5
+po 100 wątków. Te pomiary nie ujawniły niespójności, ale nie wykluczają
+ryzyka wynikającego z braku wspólnej blokady.
+
+\textbf{Wniosek.}
+CC wskazuje fragmenty wymagające uważniejszego czytania, ale nie mierzy
+poprawności reguł bankowych. W tym SUT najpoważniejsze potwierdzone
+usterki dotyczą prostych metod wypłaty i odsetek. Przegląd uzupełnił
+wyniki narzędzi o brakujące kontrole i obsługę historii, których sam
+licznik ostrzeżeń ani pełne pokrycie nie wykazały.
+
 \end{document}
