@@ -11,6 +11,8 @@ def __main__():
     numer1 = "1234567895"
     numer2 = "1111111119"
     dzis = date.today()
+    # bank.utworz_konto(numer1, "Jan Kowalski", 100)
+    # bank.utworz_konto(numer1, "Żaneta", 200)
 
     try:
         print(bank.utworz_konto(numer1, "Maciek", 200))
