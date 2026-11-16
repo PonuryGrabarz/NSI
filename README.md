@@ -1,5 +1,42 @@
 # Uruchomienie testów
 
+## Projekt 6 — punkt 1: metryki analizy statycznej
+
+Wyniki dla `zespol_A.py` (16 listopada 2026 r., Radon 6.0.1),
+bez uruchamiania ani modyfikowania kodu SUT:
+
+| Metoda | Złożoność cyklomatyczna |
+| ------ | ---------------------: |
+| `ZewnetrznyProcesor.__init__` | 2 |
+| `ZewnetrznyProcesor.wyslij_przelew` | 3 |
+| `Konto.__init__` | 1 |
+| `Konto.dodaj_wpis` | 2 |
+| `BankSystem.__init__` | 1 |
+| `BankSystem._numer_poprawny` | 5 |
+| `BankSystem.utworz_konto` | 3 |
+| `BankSystem._pobierz_konto` | 2 |
+| `BankSystem.zablokuj_konto` | 1 |
+| `BankSystem.odblokuj_konto` | 1 |
+| `BankSystem._suma_dzisiejszych_wyplat` | 4 |
+| `BankSystem.wplac` | 3 |
+| `BankSystem.wyplac` | 3 |
+| `BankSystem.przelew` | 5 |
+| `BankSystem.nalicz_odsetki` | 2 |
+| `BankSystem.historia_w_okresie` | 3 |
+| `BankSystem.wyciag_miesieczny` | 6 |
+| `BankSystem.przelew_zewnetrzny` | 5 |
+
+**Indeks utrzymywalności całego pliku (MI): 42,55/100, kategoria A Radona.**
+Wszystkie metody mieszczą się w przedziale 1–10 (funkcje proste według
+progów z instrukcji); niska złożoność nie dowodzi braku usterek.
+
+Odtworzenie pomiaru:
+
+```bash
+uv tool run --from radon==6.0.1 radon cc zespol_A.py -s -a
+uv tool run --from radon==6.0.1 radon mi zespol_A.py -s
+```
+
 ## P5 — aktualizacja wspólnego raportu
 
 Raport zgodny z `P5.pdf`: [`raport/raport.pdf`](raport/raport.pdf),

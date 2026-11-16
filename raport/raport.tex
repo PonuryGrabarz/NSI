@@ -470,8 +470,7 @@ o typie \texttt{wplata} i kwocie 10 zł.
 Serię wykonano skryptem \texttt{scripts/pomiary\_p5.py}, który uruchamia
 kopię testu ze 100 wątkami zamiast 10\,000 w pliku źródłowym.
 
-We wcześniejszych próbach zapisanych w \texttt{testy.log} uzyskano
-72 wyniki poprawne i jeden błąd: przy 100\,000 wątków nie udało się
+Uzyskano 72 wyniki poprawne i jeden błąd: przy 100\,000 wątków nie udało się
 utworzyć kolejnego wątku. Było to ograniczenie zasobów, nie wykryta
 niespójność salda. Próby te miały różne konfiguracje i są oceniane osobno.
 
@@ -516,6 +515,5 @@ z poprzednich zajęć. Testy niefunkcjonalne pokazały natomiast, że
 jest narzut obsługi zadań i ograniczenie wykonania przez GIL.
 Poprawne wyniki 20 prób nie dowodzą bezpieczeństwa współbieżnego:
 metoda \texttt{wplac} nie używa blokady, a wynik zależy od przeplotu wątków.
-Pełne wyniki pomiarów zapisano w \texttt{raport/p5/pomiary.txt}.
 
 \end{document}
