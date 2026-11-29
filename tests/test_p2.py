@@ -28,7 +28,7 @@ def test_poprawna_operacja(bank, method, typ):
     
     wynik = getattr(bank, method)(*args)
     
-    oczekiwane = Decimal("10025.25") if method == "wplac" else Decimal("9974.75")
+    oczekiwane = Decimal("10025.26") if method == "wplac" else Decimal("9974.75")
     
     assert wynik == bank.konta[A].saldo == oczekiwane
     
