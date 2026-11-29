@@ -226,6 +226,29 @@ dziesięciu pomiarach saldo wyniosło `110000`, a historia zawierała
 10 000 poprawnych wpłat. Wyniki zależą od konfiguracji i obciążenia
 środowiska; nie określają maksymalnej przepustowości systemu.
 
+## P7 — pipeline CI (GitHub Actions)
+
+Konfiguracja: [`.github/workflows/testy.yml`](.github/workflows/testy.yml).
+Pipeline uruchamia się przy każdym `push` i `pull_request`. Kroki, w kolejności:
+
+1. `actions/checkout@v4` — pobranie kodu repozytorium.
+2. `actions/setup-python@v5` — instalacja Pythona 3.14.
+3. `pip install -r requirements-test.txt` — `pytest`, `pytest-cov`, `pytest-gremlins`.
+4. `pytest --cov=zespol_A --cov-branch --cov-report=term-missing` — wszystkie testy
+   z `tests/` (P2, P3, P4, P5) z pomiarem pokrycia instrukcji i gałęzi.
+
+Krok z testami nie przechwytuje kodu wyjścia, więc niezaliczony test kończy
+pipeline na czerwono. Oczekiwane niepowodzenia (`xfail(strict=True)`) nie psują
+wyniku, ale nieoczekiwane przejście takiego testu już tak.
+
+Weryfikacja:
+
+- `de2440d` — dodanie pipeline'u: przebieg zielony (53 passed, 5 xfailed).
+- `c7ef185` — celowo zmieniona oczekiwana wartość w `test_poprawna_operacja`
+  (`10025.25` → `10025.26`): przebieg czerwony,
+  `FAILED tests/test_p2.py::test_poprawna_operacja[wplac-wplata]`.
+- `16d8682` — przywrócenie poprawnej wartości: przebieg znów zielony.
+
 ## Wszystkie testy
 
 Z katalogu głównego repozytorium, Python 3.14:

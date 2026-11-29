@@ -655,4 +655,60 @@ usterki dotyczą prostych metod wypłaty i odsetek. Przegląd uzupełnił
 wyniki narzędzi o brakujące kontrole i obsługę historii, których sam
 licznik ostrzeżeń ani pełne pokrycie nie wykazały.
 
+\newpage
+\begin{center}
+{\large\bfseries Automatyzacja testów: pipeline CI}\\[3pt]
+Blok P5, zajęcia 7 - 29.11.2026\\
+Zespół A
+\end{center}
+
+\textbf{Konfiguracja.}
+Pipeline GitHub Actions zdefiniowano w pliku
+\url{https://github.com/PonuryGrabarz/NSI/blob/main/.github/workflows/testy.yml}.
+Uruchamia się przy każdym \texttt{push} i \texttt{pull\_request}.
+Kroki wykonywane są w kolejności:
+\begin{enumerate}
+\setlength{\itemsep}{1pt}
+\item \texttt{actions/checkout@v4} -- pobranie kodu,
+\item \texttt{actions/setup-python@v5} -- Python 3.14,
+\item \texttt{pip install -r requirements-test.txt} -- \texttt{pytest},
+\texttt{pytest-cov}, \texttt{pytest-gremlins},
+\item \texttt{pytest --cov=zespol\_A --cov-branch --cov-report=term-missing} --
+wszystkie testy P2--P5 (jednostkowe, funkcjonalne, niefunkcjonalne)
+z pomiarem pokrycia instrukcji i gałęzi.
+\end{enumerate}
+Kod wyjścia \texttt{pytest} nie jest przechwytywany, więc każdy niezaliczony
+test kończy przebieg niepowodzeniem. Testy \texttt{xfail(strict=True)}
+dokumentujące znane usterki nie psują wyniku, dopóki usterka istnieje.
+
+\textbf{Przebiegi pipeline'u.}
+
+{\small
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X l@{}}
+\toprule
+Commit & Zmiana & Wynik\\
+\midrule
+\texttt{de2440d} & dodanie pipeline'u & zielony: 53 passed, 5 xfailed\\
+\texttt{c7ef185} & w \texttt{test\_poprawna\_operacja} oczekiwane saldo
+\texttt{10025.25} zmienione na \texttt{10025.26} & czerwony: 1 failed\\
+\texttt{16d8682} & przywrócenie poprawnej asercji & zielony\\
+\bottomrule
+\end{tabularx}
+}
+
+W nieudanym przebiegu krok \texttt{pytest} zgłosił
+\texttt{FAILED tests/test\_p2.py::test\_poprawna\_operacja[wplac-wplata]}
+z \texttt{AssertionError} w linii 33, co od razu wskazuje test i asercję.
+Pokrycie \texttt{zespol\_A.py} w zielonym przebiegu: 68\,\% instrukcji.
+
+\textbf{Wnioski.}
+Pipeline nie dodaje nowych testów, ale gwarantuje, że cały dotychczasowy
+zestaw jest uruchamiany przy każdej zmianie, a nie tylko wtedy, gdy ktoś
+o tym pamięta. Błąd wprowadzony w commicie \texttt{c7ef185} został
+zgłoszony automatycznie, z nazwą testu i linią asercji, zanim ktokolwiek
+przejrzał zmianę. Wynik jest powiązany z konkretnym commitem, więc łatwo
+ustalić, która zmiana zepsuła projekt. Warunkiem wartości pipeline'u
+jest przekazanie kodu wyjścia testów -- przebieg zawsze zielony dawałby
+fałszywe poczucie bezpieczeństwa.
+
 \end{document}
