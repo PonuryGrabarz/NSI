@@ -6,6 +6,7 @@
 \usepackage[margin=2cm]{geometry}
 \usepackage{amsmath}
 \usepackage{array,tabularx,booktabs}
+\usepackage{graphicx}
 \usepackage[hidelinks]{hyperref}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
@@ -699,6 +700,12 @@ Commit & Zmiana & Wynik\\
 \bottomrule
 \end{tabularx}
 }
+
+\begin{center}
+\includegraphics[width=\textwidth]{p7/przebiegi_ci.png}\\[2pt]
+{\small Przebiegi \#5--\#8 w zakładce Actions: zielony, czerwony
+(celowo zepsuty test), zielony, zielony.}
+\end{center}
 
 W nieudanym przebiegu krok \texttt{pytest} zgłosił
 \texttt{FAILED tests/test\_p2.py::test\_poprawna\_operacja[wplac-wplata]}

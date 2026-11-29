@@ -259,6 +259,8 @@ Weryfikacja:
   tylko 1 failed (`test_poprawna_operacja[wplac-wplata]`).
 - `ac81978` — przywrócenie poprawnej wartości: przebieg zielony.
 
+![Przebiegi #5–#8 w GitHub Actions](raport/p7/przebiegi_ci.png)
+
 ## Wszystkie testy
 
 Z katalogu głównego repozytorium, Python 3.14:
