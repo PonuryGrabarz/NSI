@@ -11,7 +11,7 @@ from zespol_A import BankSystem
 
 
 def test_wplac_wspolbieznie_na_to_samo_konto(bank):
-    liczba_watkow = 10000
+    liczba_watkow = 100
 
     kwota = Decimal("10")
 

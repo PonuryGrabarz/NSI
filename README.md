@@ -74,13 +74,14 @@ także innej wersji Pythona (3.12.15); nie łączymy ich w jedną serię.
 ## P5 — punkt 1: współbieżne wpłaty
 
 Test `tests/test_p5.py::test_wplac_wspolbieznie_na_to_samo_konto` uruchamia
-obecnie 10 000 wątków, z których każdy wywołuje `wplac` dla konta A
-z kwotą `Decimal("10")`. To inna konfiguracja niż kontrolowane 100 wątków
-w pomiarze raportowym; może osiągnąć limit zasobów środowiska.
+100 wątków, z których każdy wywołuje `wplac` dla konta A
+z kwotą `Decimal("10")`, tak jak w pomiarze raportowym. Wcześniejsza wersja
+z 10 000 wątków przekraczała limit wątków runnera CI (`RuntimeError: can't
+start new thread`), zob. sekcję P7.
 Bariera synchronizuje start wpłat, a zakończenie wszystkich zadań jest sprawdzane
 przed asercjami. Wyjątki z wątków powodują niepowodzenie testu.
 
-Oczekiwane saldo bieżącego testu: **10 000 + 10 000 × 10 = 110 000**.
+Oczekiwane saldo bieżącego testu: **10 000 + 100 × 10 = 11 000**.
 Dodatkowo test sprawdza
 liczbę i typ nowych wpisów historii oraz ich kwoty. Logger pozostaje włączony;
 fixture `bank` izoluje ewentualne logi w katalogu tymczasowym.
@@ -243,11 +244,17 @@ wyniku, ale nieoczekiwane przejście takiego testu już tak.
 
 Weryfikacja:
 
-- `de2440d` — dodanie pipeline'u: przebieg zielony (53 passed, 5 xfailed).
+- `de2440d` — dodanie pipeline'u: przebieg czerwony. Lokalnie wszystko
+  przechodziło, ale na runnerze `test_wplac_wspolbieznie_na_to_samo_konto`
+  padał z `RuntimeError: can't start new thread` (10 000 wątków przekracza
+  limit maszyny CI). Pipeline od razu wykrył problem zależny od środowiska.
 - `c7ef185` — celowo zmieniona oczekiwana wartość w `test_poprawna_operacja`
   (`10025.25` → `10025.26`): przebieg czerwony,
   `FAILED tests/test_p2.py::test_poprawna_operacja[wplac-wplata]`.
-- `16d8682` — przywrócenie poprawnej wartości: przebieg znów zielony.
+- `16d8682`, `4abdcac` — przywrócenie poprawnej wartości i dokumentacja:
+  nadal czerwone z powodu testu P5.
+- Poprawka testu P5 (100 wątków, jak w pomiarze raportowym): przebieg zielony
+  (53 passed, 5 xfailed).
 
 ## Wszystkie testy
 
