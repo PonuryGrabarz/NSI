@@ -690,10 +690,12 @@ Commit & Zmiana & Wynik\\
 \midrule
 \texttt{de2440d} & dodanie pipeline'u & czerwony: test P5\\
 \texttt{c7ef185} & w \texttt{test\_poprawna\_operacja} oczekiwane saldo
-\texttt{10025.25} zmienione na \texttt{10025.26} & czerwony: 2 failed\\
+\texttt{10025.25} zmienione na \texttt{10025.26} & czerwony\\
 \texttt{16d8682} & przywrócenie poprawnej asercji & czerwony: test P5\\
 \texttt{4abdcac} & dokumentacja & czerwony: test P5\\
-poprawka P5 & test współbieżny: 100 zamiast 10\,000 wątków & zielony: 53 passed, 5 xfailed\\
+\texttt{4d38a48} & test współbieżny P5: 100 zamiast 10\,000 wątków & zielony: 53 passed, 5 xfailed\\
+\texttt{dc5ff7c} & ponownie zepsuta asercja w \texttt{test\_poprawna\_operacja} & czerwony: 1 failed\\
+\texttt{ac81978} & przywrócenie poprawnej asercji & zielony: 53 passed, 5 xfailed\\
 \bottomrule
 \end{tabularx}
 }
@@ -709,7 +711,10 @@ Pierwszy przebieg był czerwony, choć lokalnie wszystkie testy przechodziły.
 10\,000 wątków i na runnerze GitHub zakończył się
 \texttt{RuntimeError: can't start new thread}. Test zależał od zasobów
 konkretnej maszyny. Liczbę wątków zmniejszono do 100, zgodnie
-z konfiguracją użytą w pomiarach P5.
+z konfiguracją użytą w pomiarach P5. Następnie powtórzono sprawdzenie
+z zadania 4 na działającym pipeline: po zepsuciu asercji (\texttt{dc5ff7c})
+przebieg był czerwony z jednym niezaliczonym testem, a po przywróceniu
+(\texttt{ac81978}) znów zielony.
 
 \textbf{Wnioski.}
 Pipeline nie dodaje nowych testów, ale gwarantuje, że cały dotychczasowy

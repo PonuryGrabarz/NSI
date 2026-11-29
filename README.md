@@ -253,8 +253,11 @@ Weryfikacja:
   `FAILED tests/test_p2.py::test_poprawna_operacja[wplac-wplata]`.
 - `16d8682`, `4abdcac` — przywrócenie poprawnej wartości i dokumentacja:
   nadal czerwone z powodu testu P5.
-- Poprawka testu P5 (100 wątków, jak w pomiarze raportowym): przebieg zielony
-  (53 passed, 5 xfailed).
+- `4d38a48` — test P5 na 100 wątkach (jak w pomiarze raportowym): przebieg
+  zielony (53 passed, 5 xfailed).
+- `dc5ff7c` — ponownie zepsuta ta sama asercja: przebieg czerwony,
+  tylko 1 failed (`test_poprawna_operacja[wplac-wplata]`).
+- `ac81978` — przywrócenie poprawnej wartości: przebieg zielony.
 
 ## Wszystkie testy
 
