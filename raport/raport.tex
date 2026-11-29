@@ -707,21 +707,24 @@ Commit & Zmiana & Wynik\\
 (celowo zepsuty test), zielony, zielony.}
 \end{center}
 
-W nieudanym przebiegu krok \texttt{pytest} zgłosił
-\texttt{FAILED tests/test\_p2.py::test\_poprawna\_operacja[wplac-wplata]}
+W nieudanym przebiegu krok \texttt{pytest} zgłosił:
+\begin{center}
+\small\texttt{FAILED tests/test\_p2.py::test\_poprawna\_operacja[wplac-wplata]}
+\end{center}
 z \texttt{AssertionError} w linii 33, co od razu wskazuje test i asercję.
 Pokrycie \texttt{zespol\_A.py} w zielonym przebiegu: 68\,\% instrukcji
 (63\,\% łącznie z gałęziami).
 
+{\sloppy
 Pierwszy przebieg był czerwony, choć lokalnie wszystkie testy przechodziły.
-\texttt{test\_wplac\_wspolbieznie\_na\_to\_samo\_konto} uruchamiał
+Test \texttt{test\_\allowbreak{}wplac\_\allowbreak{}wspolbieznie\_\allowbreak{}na\_\allowbreak{}to\_\allowbreak{}samo\_\allowbreak{}konto} uruchamiał
 10\,000 wątków i na runnerze GitHub zakończył się
 \texttt{RuntimeError: can't start new thread}. Test zależał od zasobów
 konkretnej maszyny. Liczbę wątków zmniejszono do 100, zgodnie
 z konfiguracją użytą w pomiarach P5. Następnie powtórzono sprawdzenie
 z zadania 4 na działającym pipeline: po zepsuciu asercji (\texttt{dc5ff7c})
 przebieg był czerwony z jednym niezaliczonym testem, a po przywróceniu
-(\texttt{ac81978}) znów zielony.
+(\texttt{ac81978}) znów zielony.\par}
 
 \textbf{Wnioski.}
 Pipeline nie dodaje nowych testów, ale gwarantuje, że cały dotychczasowy
@@ -731,7 +734,7 @@ zgłoszony automatycznie, z nazwą testu i linią asercji, zanim ktokolwiek
 przejrzał zmianę. Pipeline ujawnił też test, który działał tylko na komputerze
 autora -- bez CI ten problem pozostałby niezauważony. Wynik jest powiązany z konkretnym commitem, więc łatwo
 ustalić, która zmiana zepsuła projekt. Warunkiem wartości pipeline'u
-jest przekazanie kodu wyjścia testów -- przebieg zawsze zielony dawałby
+jest przekazanie kodu wyjścia testów - przebieg zawsze zielony dawałby
 fałszywe poczucie bezpieczeństwa.
 
 \end{document}
