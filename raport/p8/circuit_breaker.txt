@@ -1,0 +1,30 @@
+Zadanie 5 (opcjonalne): circuit breaker wokół przelew_zewnetrzny
+Klasa: zespol_A.CircuitBreaker(prog=3, czas_otwarcia=30.0, zegar=time.monotonic)
+Użycie: cb.wywolaj(bank.przelew_zewnetrzny, numer_z, numer_docelowy, kwota, procesor=p)
+
+Stany:
+- zamknięty: wywołania przechodzą; liczone są kolejne ProcesorNiedostepny, sukces zeruje licznik,
+- otwarty: po `prog` kolejnych porażkach przez `czas_otwarcia` s procesor nie jest wywoływany,
+  od razu zgłaszany jest ObwodOtwarty (podklasa ProcesorNiedostepny), saldo bez zmian,
+- półotwarty: po upływie czasu przepuszczana jest jedna próba; sukces zamyka obwód,
+  porażka otwiera go ponownie na kolejne `czas_otwarcia` s.
+Inne wyjątki (np. ValueError) nie są liczone jako awaria procesora.
+W testach zegar jest podmieniony, więc upływ czasu jest sterowany bez czekania.
+
+Różnica względem retry: retry ponawia pojedynczą operację, ale przy długiej awarii
+każde wywołanie nadal czeka na wszystkie próby. Circuit breaker po serii porażek odcina
+procesor dla wszystkich kolejnych wywołań i błąd zwraca natychmiast.
+
+============================= test session starts ==============================
+platform linux -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python
+rootdir: /home/marekm/Projekty/SUT_Bank/NSI
+configfile: pytest.ini
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collecting ... collected 9 items / 5 deselected / 4 selected
+
+tests/test_p8.py::test_circuit_breaker_otwiera_sie_i_nie_wola_procesora PASSED [ 25%]
+tests/test_p8.py::test_circuit_breaker_polotwarty_porazka_otwiera_ponownie PASSED [ 50%]
+tests/test_p8.py::test_circuit_breaker_polotwarty_sukces_zamyka PASSED   [ 75%]
+tests/test_p8.py::test_sukces_zeruje_licznik_kolejnych_porazek PASSED    [100%]
+
+======================= 4 passed, 5 deselected in 0.02s ========================

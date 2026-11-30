@@ -7,7 +7,13 @@ from decimal import Decimal
 import pytest
 
 from conftest import A
-from zespol_A import ProcesorNiedostepny, ZewnetrznyProcesor, przelew_z_ponawianiem
+from zespol_A import (
+    CircuitBreaker,
+    ObwodOtwarty,
+    ProcesorNiedostepny,
+    ZewnetrznyProcesor,
+    przelew_z_ponawianiem,
+)
 
 DOCELOWY = "0000000000"
 KWOTA = Decimal("10")
@@ -132,3 +138,98 @@ def test_retry_ze_ziarnem_1_udaje_sie_za_drugim_razem(bank, monkeypatch):
     assert bank.konta[A].historia == [
         (date.today(), "przelew_zewnetrzny", Decimal("100"))
     ]
+
+
+class Zegar:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def _przelew(bank, cb, procesor):
+    return cb.wywolaj(
+        bank.przelew_zewnetrzny, A, DOCELOWY, KWOTA, procesor=procesor
+    )
+
+
+def test_circuit_breaker_otwiera_sie_i_nie_wola_procesora(bank):
+    zegar = Zegar()
+    cb = CircuitBreaker(prog=3, czas_otwarcia=30, zegar=zegar)
+    saldo = bank.konta[A].saldo
+    procesor = ZewnetrznyProcesor(
+        prawdopodobienstwo_awarii=1.0, generator=random.Random(1)
+    )
+
+    for _ in range(3):
+        with pytest.raises(ProcesorNiedostepny):
+            _przelew(bank, cb, procesor)
+    assert cb.stan == "otwarty"
+
+    zegar.t = 29.9
+    with pytest.raises(ObwodOtwarty):
+        _przelew(bank, cb, procesor)
+    assert procesor.licznik_wywolan == 3
+    assert bank.konta[A].saldo == saldo
+
+
+def test_circuit_breaker_polotwarty_porazka_otwiera_ponownie(bank):
+    zegar = Zegar()
+    cb = CircuitBreaker(prog=2, czas_otwarcia=30, zegar=zegar)
+    procesor = ZewnetrznyProcesor(
+        prawdopodobienstwo_awarii=1.0, generator=random.Random(1)
+    )
+    for _ in range(2):
+        with pytest.raises(ProcesorNiedostepny):
+            _przelew(bank, cb, procesor)
+
+    zegar.t = 30
+    assert cb.stan == "polotwarty"
+    with pytest.raises(ProcesorNiedostepny) as blad:
+        _przelew(bank, cb, procesor)
+    assert not isinstance(blad.value, ObwodOtwarty)
+    assert procesor.licznik_wywolan == 3
+    assert cb.stan == "otwarty"
+
+    zegar.t = 59
+    with pytest.raises(ObwodOtwarty):
+        _przelew(bank, cb, procesor)
+    assert procesor.licznik_wywolan == 3
+
+
+def test_circuit_breaker_polotwarty_sukces_zamyka(bank):
+    zegar = Zegar()
+    cb = CircuitBreaker(prog=2, czas_otwarcia=30, zegar=zegar)
+    procesor = ZewnetrznyProcesor(
+        prawdopodobienstwo_awarii=0.5,
+        generator=KolejneLiczby([0.0, 0.0, 0.99, 0.0]),
+    )
+    for _ in range(2):
+        with pytest.raises(ProcesorNiedostepny):
+            _przelew(bank, cb, procesor)
+
+    zegar.t = 30
+    wynik = _przelew(bank, cb, procesor)
+    assert wynik["status"] == "zaksiegowano"
+    assert cb.stan == "zamkniety"
+    assert cb.porazki == 0
+
+    # After closing, a single failure does not reopen it (threshold 2).
+    with pytest.raises(ProcesorNiedostepny):
+        _przelew(bank, cb, procesor)
+    assert cb.stan == "zamkniety"
+
+
+def test_sukces_zeruje_licznik_kolejnych_porazek(bank):
+    cb = CircuitBreaker(prog=2, czas_otwarcia=30, zegar=Zegar())
+    procesor = ZewnetrznyProcesor(
+        prawdopodobienstwo_awarii=0.5,
+        generator=KolejneLiczby([0.0, 0.99, 0.0]),
+    )
+    with pytest.raises(ProcesorNiedostepny):
+        _przelew(bank, cb, procesor)
+    _przelew(bank, cb, procesor)
+    with pytest.raises(ProcesorNiedostepny):
+        _przelew(bank, cb, procesor)
+    assert cb.stan == "zamkniety"

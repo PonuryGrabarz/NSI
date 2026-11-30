@@ -737,4 +737,136 @@ ustalić, która zmiana zepsuła projekt. Warunkiem wartości pipeline'u
 jest przekazanie kodu wyjścia testów - przebieg zawsze zielony dawałby
 fałszywe poczucie bezpieczeństwa.
 
+\newpage
+\begin{center}
+{\large\bfseries Model wzrostu niezawodności i wzorce odporności}\\[3pt]
+Blok P5, zajęcia 8 - 30.11.2026\\
+Zespół A
+\end{center}
+
+\textbf{Dopasowanie modelu Goel-Okumoto.}
+Dane: 32 usterki z \texttt{usterki\_historyczne.csv} (wspólny zbiór,
+nie usterki z własnego wariantu SUT, których jest za mało do dopasowania).
+Czasy wykrycia posortowano rosnąco, a $m$ to numer kolejnej usterki.
+Model $m(t) = N\left(1 - e^{-bt}\right)$ dopasowano nieliniową metodą
+najmniejszych kwadratów (\texttt{scipy.optimize.curve\_fit},
+punkt startowy $N=50$, $b=0{,}02$). Skrypt:
+\texttt{scripts/dopasowanie\_p8.py}, pełny zapis wyniku:
+\texttt{raport/p8/dopasowanie.txt}.
+
+{\small
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Parametr & Wartość & Znaczenie\\
+\midrule
+$N$ & $48{,}4 \pm 3{,}6$ & szacowana całkowita liczba usterek w systemie\\
+$b$ & $0{,}0196 \pm 0{,}0021$\,h$^{-1}$ & tempo wykrywania usterek\\
+znalezione & 32 & usterki wykryte do $t = 52{,}65$\,h\\
+pozostałe & $N - 32 \approx 16{,}4$ & usterki jeszcze do znalezienia\\
+\bottomrule
+\end{tabularx}
+}
+
+\begin{center}
+\includegraphics[width=0.85\textwidth]{p8/goel_okumoto.pdf}\\[2pt]
+{\small Skumulowana liczba usterek w czasie i dopasowana krzywa modelu;
+linia przerywana to ekstrapolacja poza dane.}
+\end{center}
+
+Krzywa dobrze odwzorowuje dane: reszty mieszczą się w przedziale
+$\pm 2$ usterki, a w ostatniej obserwacji model daje $m = 31{,}1$
+wobec 32 zaobserwowanych.
+
+\textbf{Interpretacja.}
+Model przewiduje łącznie około 48 usterek, z których znaleziono 32,
+czyli około $2/3$. Pozostaje około 16 usterek; przy niepewności $N$
+realny zakres to mniej więcej 13--20. Bieżąca intensywność wykrywania
+$\lambda(t) = Nb\,e^{-bt}$ wynosi w $t = 52{,}65$\,h około
+0,34 usterki na godzinę, czyli jedna nowa usterka co około 3 godziny
+testów. Według modelu kolejne 50 godzin testów ujawni jeszcze około
+11 usterek, a 90\,\% wszystkich usterek zostanie wykrytych dopiero po
+$\ln 10 / b \approx 118$ godzinach.
+
+Krzywa nie zbliżyła się jeszcze do asymptoty, a usterki wciąż pojawiają się
+w regularnym tempie, więc system nie jest gotowy do wydania i warto dalej
+testować. Na korzyść przemawia to, że wszystkie trzy usterki krytyczne
+wykryto w pierwszych 13 godzinach, a po 33\,h pojawiły się głównie
+usterki drobne (jedna poważna). Ekstrapolację należy traktować ostrożnie:
+32 punkty to niewiele, a model zakłada, że usterki są usuwane bez
+wprowadzania nowych i że intensywność testów jest stała.
+
+\textbf{Wzorzec odporności: retry z rosnącym odstępem.}
+Metoda \texttt{przelew\_zewnetrzny} wykonuje jedną próbę: pierwsza awaria
+\texttt{ZewnetrznyProcesor} kończy przelew wyjątkiem
+\texttt{ProcesorNiedostepny}. Funkcja \texttt{przelew\_z\_ponawianiem}
+(\texttt{zespol\_A.py}) ponawia tylko ten wyjątek, maksymalnie 3 razy,
+czekając $2^{k-1}$\,s po $k$-tej nieudanej próbie (1\,s, potem 2\,s).
+Po ostatniej porażce wyjątek jest przekazywany dalej. Inne błędy, np.
+\texttt{ValueError} dla kwoty 0, nie są ponawiane. Saldo zmienia się
+wyłącznie po przyjęciu przelewu przez procesor, więc ponowienie nie grozi
+podwójnym obciążeniem konta.
+
+\textbf{Wzorzec odporności: circuit breaker (zadanie opcjonalne).}
+Klasa \texttt{CircuitBreaker(prog=3, czas\_otwarcia=30)} opakowuje wywołanie
+\texttt{przelew\_zewnetrzny}. W stanie zamkniętym wywołania przechodzą,
+a liczone są kolejne awarie procesora (sukces zeruje licznik). Po
+\texttt{prog} awariach z rzędu obwód się otwiera: przez \texttt{czas\_otwarcia}
+sekund procesor nie jest wywoływany, a od razu zgłaszany jest
+\texttt{ObwodOtwarty} (podklasa \texttt{ProcesorNiedostepny}). Po tym czasie
+obwód jest półotwarty i przepuszcza jedną próbę: sukces go zamyka, porażka
+otwiera ponownie na kolejne \texttt{czas\_otwarcia} sekund.
+
+\textbf{Test z kontrolowanym procesorem.}
+Procesor sterowano generatorem: \texttt{random.Random(1)}, jak w przykładzie
+z dokumentacji SUT, albo stałą sekwencją wartości \texttt{random()}.
+W testach podmieniono \texttt{time.sleep} i zegar breakera, więc odstępy
+i upływ czasu są sprawdzane bez rzeczywistego czekania. Konto A startuje
+z saldem 10\,000.
+
+{\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Scenariusz & Wersja naiwna & Wersja odporna\\
+\midrule
+$p=0{,}5$, \texttt{Random(1)}: pierwsza próba pada &
+\texttt{ProcesorNiedostepny}, 1 wywołanie, saldo bez zmian &
+retry: zaksięgowano \texttt{REF000002}, 2 wywołania, odstęp 1\,s,
+saldo $10\,000 \to 9\,900$\\
+dwie awarie, trzecia próba przyjęta &
+błąd po 1. próbie &
+retry: zaksięgowano \texttt{REF000003}, odstępy 1\,s i 2\,s,
+jeden wpis w historii\\
+$p=1{,}0$, \texttt{Random(1)}: procesor zawsze pada &
+\texttt{ProcesorNiedostepny}, 1 wywołanie &
+retry: wyjątek po 3 wywołaniach i odstępach 1\,s, 2\,s;
+saldo i historia bez zmian\\
+kwota 0 & \texttt{ValueError} & retry: \texttt{ValueError}, 0 wywołań
+procesora, brak ponowień\\
+$p=1{,}0$, breaker \texttt{prog=3} & każde wywołanie trafia do procesora &
+po 3 awariach obwód otwarty; przy $t=29{,}9$\,s \texttt{ObwodOtwarty}
+bez wywołania procesora\\
+breaker półotwarty, próba pada & - & 1 wywołanie, obwód znów otwarty;
+przy $t=59$\,s nadal bez wywołań\\
+breaker półotwarty, próba udana & - & przelew zaksięgowany, obwód zamknięty,
+licznik porażek wyzerowany\\
+\bottomrule
+\end{tabularx}
+}
+
+Wszystkie 9 testów z \texttt{tests/test\_p8.py} przechodzi; cały zestaw:
+62 passed, 5 xfailed. Zapisy przebiegów: \texttt{raport/p8/ponawianie.txt}
+i \texttt{raport/p8/circuit\_breaker.txt}.
+
+\textbf{Wnioski.}
+W wersji naiwnej każda chwilowa awaria procesora od razu kończy przelew
+błędem dla klienta. Retry z rosnącym odstępem maskuje awarie
+przejściowe: przy $p = 0{,}5$ szansa niepowodzenia trzech prób spada
+z 50\,\% do 12,5\,\%, a rosnący odstęp nie zalewa zawodnego systemu
+kolejnymi żądaniami. Ceną jest dłuższy czas odpowiedzi w razie awarii
+(do 3\,s czekania). Sam retry nie pomaga przy długiej niedostępności
+procesora: każde wywołanie nadal wykonuje wszystkie próby i czeka.
+Circuit breaker uzupełnia go w tej sytuacji - po serii porażek przestaje
+obciążać procesor i zwraca błąd natychmiast, a próbą testową sprawdza,
+czy usługa wróciła. Oba mechanizmy zachowują spójność danych: saldo
+i historia zmieniają się tylko po przyjęciu przelewu.
 \end{document}

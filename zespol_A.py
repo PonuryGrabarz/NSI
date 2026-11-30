@@ -282,3 +282,44 @@ def przelew_z_ponawianiem(
             if proba == maks_prob:
                 raise
             time.sleep(2 ** (proba - 1))
+
+
+class ObwodOtwarty(ProcesorNiedostepny):
+    """Circuit breaker is open: the processor is not called at all."""
+
+
+class CircuitBreaker:
+    def __init__(self, prog=3, czas_otwarcia=30.0, zegar=time.monotonic):
+        self.prog = prog
+        self.czas_otwarcia = czas_otwarcia
+        self.zegar = zegar
+        self.porazki = 0
+        self.otwarty_od = None
+
+    @property
+    def stan(self):
+        if self.otwarty_od is None:
+            return "zamkniety"
+
+        if self.zegar() - self.otwarty_od < self.czas_otwarcia:
+            return "otwarty"
+
+        return "polotwarty"
+
+    def wywolaj(self, funkcja, *args, **kwargs):
+        if self.stan == "otwarty":
+            raise ObwodOtwarty("Obwod otwarty, procesor nie jest wywolywany")
+        try:
+            wynik = funkcja(*args, **kwargs)
+        except ProcesorNiedostepny:
+            self.porazki += 1
+
+            if self.otwarty_od is not None or self.porazki >= self.prog:
+                self.otwarty_od = self.zegar()
+
+            raise
+
+        self.porazki = 0
+        self.otwarty_od = None
+
+        return wynik
