@@ -1,0 +1,64 @@
+Środowisko: Linux-7.3.6-3-cachyos-x86_64-with-glibc2.44; Python 3.14.10
+SHA256 tests/test_p8.py: 4f09dbf94c515e82c12f10a7b844626aaf4a29c78b74fa127da4bb1229303732
+Funkcja: przelew_z_ponawianiem wokół BankSystem.przelew_zewnetrzny
+Odstęp po nieudanej próbie: 2^(numer_proby-1) s; po ostatniej próbie bez czekania.
+W tym zapisie time.sleep jest podmienione: odstępy są policzone, pauzy nie wykonano.
+Scenariusze 1–3 podają kolejne wyniki random(). Punkt 4 używa random.Random z ziarnem.
+Konto A startuje z saldem 10000. Kwota przelewu: 10. Cel: 0000000000.
+
+Scenariusz 1. Dwie awarie procesora, trzecia próba przyjęta.
+Prawdopodobieństwo awarii 0.5; random(): 0.0, 0.0, 0.99.
+Wynik: status=zaksiegowano, numer_referencyjny=REF000003
+Wywołania procesora: 3
+Odstępy [s]: 1, 2
+Saldo: 10000 -> 9990
+Historia: 2026-11-30 przelew_zewnetrzny 10
+
+Scenariusz 2. Trzy awarie procesora, limit prób = 3.
+Prawdopodobieństwo awarii 1.0; random(): 0.0, 0.0, 0.0.
+Wyjątek: ProcesorNiedostepny: Zewnetrzny procesor platnosci nie odpowiada
+Wywołania procesora: 3
+Odstępy [s]: 1, 2
+Saldo: 10000 -> 10000
+Historia bez zmian: True
+
+Scenariusz 3. Kwota 0. Ponawiane jest tylko ProcesorNiedostepny.
+Wyjątek: ValueError: Kwota przelewu musi byc dodatnia
+Wywołania procesora: 0
+Odstępy [s]: brak
+Saldo: 10000 -> 10000
+
+Ta sama pierwsza awaria bez retry, samo przelew_zewnetrzny.
+Prawdopodobieństwo awarii 0.5; pierwsze random(): 0.0.
+Wyjątek: ProcesorNiedostepny
+Wywołania procesora: 1
+Saldo: 10000 -> 10000
+
+Punkt 4. Procesor z przykładu dokumentacji SUT: prawdopodobieństwo awarii 1.0, generator random.Random(1).
+Jedno przelew_zewnetrzny: ProcesorNiedostepny, wywołania 1, saldo 10000 -> 10000.
+przelew_z_ponawianiem na świeżym procesorze o tym samym ziarnie: ProcesorNiedostepny, wywołania 3, odstępy [s]: 1, 2, saldo 10000 -> 10000, historia bez zmian.
+
+Punkt 4. To samo ziarno 1 przy prawdopodobieństwie awarii 0.5.
+Sekwencja: pierwsza próba pada, druga jest przyjęta.
+Wynik: status=zaksiegowano, numer_referencyjny=REF000002
+Wywołania procesora: 2
+Odstępy [s]: 1
+Saldo: 10000 -> 9900
+Historia: 2026-11-30 przelew_zewnetrzny 100
+
+============================= test session starts ==============================
+platform linux -- Python 3.14.10, pytest-9.1.1, pluggy-1.6.0 -- /home/eviraznva/NSI/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/eviraznva/NSI
+configfile: pytest.ini
+plugins: cov-7.1.0
+collecting ... collected 5 items
+
+tests/test_p8.py::test_trzecia_proba_ksieguje_raz_po_odstepach_1_i_2 PASSED [ 20%]
+tests/test_p8.py::test_po_trzech_awariach_zglasza_wyjatek_i_nie_obciaza PASSED [ 40%]
+tests/test_p8.py::test_inny_blad_nie_jest_ponawiany PASSED               [ 60%]
+tests/test_p8.py::test_retry_na_procesorze_z_przykladu_dokumentacji PASSED [ 80%]
+tests/test_p8.py::test_retry_ze_ziarnem_1_udaje_sie_za_drugim_razem PASSED [100%]
+
+============================== 5 passed in 0.07s ===============================
+

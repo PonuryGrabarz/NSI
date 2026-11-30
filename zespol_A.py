@@ -261,3 +261,24 @@ class BankSystem:
         konto_z.dodaj_wpis("przelew_zewnetrzny", kwota)
 
         return wynik
+
+
+def przelew_z_ponawianiem(
+    bank, numer_z, numer_docelowy, kwota, procesor=None, maks_prob=3
+):
+    """Retry an external transfer with exponential backoff.
+
+    Wait 1 s after the first ProcesorNiedostepny, then 2 s, 4 s, and so
+    on. The last failed attempt is re-raised. Any other exception
+    propagates immediately. The balance changes only inside
+    przelew_zewnetrzny, after the processor accepts the transfer.
+    """
+    for proba in range(1, maks_prob + 1):
+        try:
+            return bank.przelew_zewnetrzny(
+                numer_z, numer_docelowy, kwota, procesor=procesor
+            )
+        except ProcesorNiedostepny:
+            if proba == maks_prob:
+                raise
+            time.sleep(2 ** (proba - 1))
