@@ -1,0 +1,1000 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{array,tabularx,booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\kod}[1]{\texttt{#1}}
+
+% --- Dane zespołu: uzupełnić przed oddaniem ---
+\newcommand{\sklad}{Marek Matusik, \textbf{[uzupełnić: drugi członek zespołu]}}
+\newcommand{\repo}{https://github.com/PonuryGrabarz/NSI}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+{\large Akademia Nauk Stosowanych w Nowym Sączu\\
+Wydział Nauk Inżynieryjnych, Informatyka, studia I stopnia\par}
+\vspace{4cm}
+{\Large Niezawodność systemów informatycznych\par}
+\vspace{0.8cm}
+{\Huge\bfseries Sprawozdanie końcowe\par}
+\vspace{0.6cm}
+{\Large Badanie niezawodności modułu \kod{BankSystem}\\[4pt]
+bloki projektowe P1--P5\par}
+\vspace{3cm}
+{\large Zespół A\\[4pt] \sklad\par}
+\vspace{1cm}
+{\large Repozytorium: \url{\repo}\par}
+\vfill
+{\large Semestr 7, rok akademicki 2026/2027\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{System testowany i zespół}
+\label{sec:sut}
+
+\subsection{Zespół i repozytorium}
+
+Projekt wykonał Zespół A w składzie: \sklad. Cały kod, testy, skrypty
+pomiarowe, konfiguracja CI i źródła tego sprawozdania znajdują się
+w repozytorium \url{\repo}. Tabela~\ref{tab:repo} pokazuje, gdzie leżą
+artefakty poszczególnych bloków.
+
+\begin{table}[H]
+\centering\small
+\caption{Układ repozytorium.}
+\label{tab:repo}
+\begin{tabularx}{\textwidth}{@{}l L@{}}
+\toprule
+Ścieżka & Zawartość\\
+\midrule
+\kod{zespol\_A.py} & SUT: wariant A modułu \kod{BankSystem} oraz dopisane
+  w P5 mechanizmy odporności\\
+\kod{logger.py} & dekorator \kod{niezawodnosc\_logger} zapisujący wyjątki
+  do \kod{awarie.jsonl}\\
+\kod{main.py} & scenariusz eksploracyjny: 29 wywołań (baseline)\\
+\kod{tests/} & testy automatyczne: \kod{test\_p2.py}, \kod{test\_p3.py},
+  \kod{test\_p4.py}, \kod{test\_p5.py}, \kod{test\_p8.py}\\
+\kod{scripts/} & skrypty pomiarowe: pokrycie, pomiary obciążeniowe,
+  dopasowanie modelu\\
+\kod{raport/} & zapisane wyniki pomiarów (\kod{p2}--\kod{p8}) i źródła
+  sprawozdania\\
+\kod{.github/workflows/testy.yml} & pipeline CI (GitHub Actions)\\
+\kod{usterki\_historyczne.csv} & wspólny zbiór 32 usterek do modelu wzrostu
+  niezawodności\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Opis SUT}
+
+System testowany (SUT) to moduł \kod{BankSystem} napisany w Pythonie,
+symulujący uproszczony system bankowy. Składa się z trzech klas:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \kod{BankSystem}: przechowuje konta i udostępnia operacje:
+  tworzenie konta, blokowanie i odblokowanie, wpłatę, wypłatę, przelew
+  wewnętrzny, naliczanie odsetek, historię w okresie, wyciąg miesięczny
+  oraz przelew zewnętrzny,
+\item \kod{Konto}: numer, właściciel, saldo typu \kod{Decimal}, historia
+  operacji i status (\kod{aktywne} albo \kod{zablokowane}),
+\item \kod{ZewnetrznyProcesor}: symulacja zawodnego zewnętrznego systemu
+  rozliczeniowego, który z zadanym prawdopodobieństwem zgłasza
+  \kod{ProcesorNiedostepny}.
+\end{itemize}
+Numer konta ma 10 cyfr, a ostatnia jest cyfrą kontrolną równą sumie
+pierwszych dziewięciu modulo 10. Stała \kod{LIMIT\_DZIENNY\_WYPLAT} wynosi
+5000 zł. Wersja otrzymana od prowadzącego liczyła 203 fizyczne linie
+i 18 metod.
+
+\subsection{Zasady przyjęte na cały semestr}
+
+Wszystkie bloki dotyczą tego samego wariantu SUT (\kod{zespol\_A.py})
+i opierają się na tych samych ustaleniach:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{Wzorzec poprawności.} Oczekiwane zachowanie wynika
+  z dokumentacji API SUT. Zachowanie, którego dokumentacja nie rozstrzyga,
+  traktujemy jako hipotezę do doprecyzowania, a nie jako potwierdzoną usterkę.
+\item \textbf{Definicja awarii.} Awarią jest wynik niezgodny z dokumentacją,
+  w tym ciche przyjęcie niepoprawnych danych. Poprawna odmowa wykonania
+  operacji (wyjątek przewidziany w dokumentacji) awarią nie jest.
+\item \textbf{SUT bez poprawek.} Znalezionych usterek nie naprawiano.
+  Testy, które je dokumentują, oznaczono \kod{xfail(strict=True)}: zestaw
+  pozostaje zielony, a naprawa usterki zostanie zauważona, bo test zacznie
+  nieoczekiwanie przechodzić. Jedyne zmiany w pliku SUT to formatowanie,
+  dekorator loggera oraz kod dopisany w P5 (sekcja~\ref{sec:odpornosc});
+  istniejące metody zachowały numery linii, do których odwołują się
+  wcześniejsze bloki.
+\item \textbf{Środowisko.} Linux, Python 3.14, pytest 9.1.1,
+  pytest-cov 7.1.0, pytest-gremlins 1.12.2, Radon 6.0.1; wersje pakietów
+  testowych są przypięte w \kod{requirements-test.txt}.
+\end{itemize}
+Polecenia odtwarzające każdy wynik zebrano w dodatku~\ref{sec:repro}.
+
+% =====================================================================
+\section{Baseline: awarie, MTTF, gęstość defektów (P1)}
+\label{sec:baseline}
+
+\subsection{Metoda}
+
+Punktem odniesienia jest scenariusz \kod{main.py}: 29 wywołań eksploracyjnych
+obejmujących dane typowe oraz puste, ujemne, bardzo duże i ze znakami
+specjalnymi. Wynik każdego wywołania porównano z dokumentacją API.
+Wyjątki rejestruje dekorator \kod{niezawodnosc\_logger}: do pliku
+\kod{awarie.jsonl} trafia znacznik czasu, nazwa funkcji, argumenty,
+typ i treść błędu, czas do awarii oraz ślad stosu. Log jest czyszczony na
+początku każdego przebiegu.
+
+\subsection{Zaobserwowane awarie}
+
+\begin{table}[H]
+\centering\small
+\caption{Awarie w scenariuszu eksploracyjnym; numer to pozycja wywołania
+w \kod{main.py}.}
+\label{tab:awarie}
+\begin{tabularx}{\textwidth}{@{}r l L@{}}
+\toprule
+Nr & Dotkliwość & Odstępstwo od dokumentacji\\
+\midrule
+6 & drobna & Błędny komunikat: przy duplikacie konta wyświetlane jest
+  dosłowne \kod{\{numer\}} zamiast numeru konta.\\
+8 & krytyczna & Konto z saldem początkowym $-100$ zł zostaje utworzone
+  (saldo ujemne bez limitu); status tej pozycji zmieniono później,
+  zob.~sekcję~\ref{sec:baseline-korekta}.\\
+16 & krytyczna & Wypłata 250 zł przy saldzie 200,25 zł daje saldo
+  $-49{,}75$ zł zamiast odmowy.\\
+18 & krytyczna & Kwota $10^{100}$ zostaje wypłacona mimo braku środków
+  i przekroczenia limitu dziennego.\\
+25 & poważna & Odsetki: dla 275 zł, 6\% rocznie i 12 miesięcy zwrócono
+  290,52 zł zamiast 291,97 zł; historia zawiera 11 wpisów odsetek zamiast 12.\\
+26 & poważna & \kod{miesiace} $=-1$ nie zgłasza błędu, metoda zwraca
+  niezmienione saldo.\\
+28 & poważna & Wyciąg za miesiąc 13 zwraca zerowe sumy zamiast błędu.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Log \kod{awarie.jsonl} zawiera po przebiegu 13 wyjątków, ale tylko jeden
+z nich (nr 6) jest awarią; pozostałe to poprawne odmowy. Sześć pozostałych
+awarii to błędne wyniki bez wyjątku, których logger nie widzi. To pierwsza
+obserwacja ważna dla całego projektu: \textbf{logowanie wyjątków nie
+wystarcza do wykrywania awarii}, bo najgroźniejsze z nich polegają na tym,
+że system \emph{nie} zgłasza błędu.
+
+\subsection{Wstępne wskaźniki}
+
+Odnotowano 7 awarii w 29 wywołaniach, czyli intensywność
+$\lambda = 7/29 \approx 0{,}241$ awarii na wywołanie. Czas mierzono
+liczbą wywołań, bo pojedyncze wywołanie trwa mikrosekundy i czas zegarowy
+nie niesie informacji. Odstępy między awariami (wywołania 6, 8, 16, 18,
+25, 26, 28) dają:
+\[
+  \Delta = (6;\ 2;\ 8;\ 2;\ 7;\ 1;\ 2),
+  \qquad
+  \mathrm{MTTF} = \frac{28}{7} = 4\ \text{wywołania}.
+\]
+Awarie sprowadzają się do 6 unikalnych przyczyn (nr 16 i 18 to ten sam
+brak kontroli w \kod{wyplac}). Dla 203 linii kodu:
+\[
+  D = \frac{6}{0{,}203\ \mathrm{KLOC}} \approx 29{,}56\ \text{defektu/KLOC}.
+\]
+Krótkie odstępy 16--18 i 25--26 to wielokrotna aktywacja tych samych
+obszarów: kontroli wypłat i naliczania odsetek. Próba jest mała
+i eksploracyjna, więc wskaźniki są punktem odniesienia, a nie oszacowaniem
+niezawodności w rzeczywistym profilu użycia.
+
+\subsection{Korekta po kolejnych blokach}
+\label{sec:baseline-korekta}
+
+Analiza czarnoskrzynkowa w bloku P3 (sekcja~\ref{sec:funkcjonalne})
+wykazała, że dokumentacja nie określa dolnej granicy salda początkowego.
+Awaria nr 8 jest więc hipotezą wymagającą doprecyzowania specyfikacji,
+a nie potwierdzoną usterką. Przy ścisłym liczeniu tylko odstępstw
+potwierdzonych dokumentacją baseline wynosi: 6 awarii,
+$\lambda \approx 0{,}207$, $\mathrm{MTTF} = 28/6 \approx 4{,}67$ wywołania,
+5 defektów i $D \approx 24{,}63$ defektu/KLOC. Wniosek z P1 pozostaje ten
+sam w obu wariantach: najbardziej ryzykowna jest wypłata, czyli często
+używana ścieżka, na której brak kontroli pozwala wypłacić środki ponad
+saldo i limit dzienny.
+
+% =====================================================================
+\section{Testy strukturalne (P2)}
+\label{sec:strukturalne}
+
+\subsection{Pokrycie kodu}
+
+Do pomiaru wybrano trzy metody operacji pieniężnych: \kod{wplac},
+\kod{wyplac} i \kod{przelew}. Zestaw początkowy (znacznik \kod{baseline})
+zawierał 3 testy nieistniejącego konta, po jednym na metodę. Wszystkie
+przechodziły, ale odmowa na samym początku metody zostawiała niemal całe
+jej ciało niewykonane. Zestaw uzupełniono do 20 przypadków
+(\kod{tests/test\_p2.py}): ścieżka sukcesu i kwota zero dla każdej metody,
+kwota nieliczbowa, operacje na koncie zablokowanym, przelew ponad saldo,
+ponad limit 1\,000\,000 zł i na nieistniejące konto oraz testy usterek
+wypłaty i komunikatu blokady. Asercje sprawdzają wynik, salda i historię
+albo wyjątek i brak zmian stanu.
+
+\begin{table}[H]
+\centering\small
+\caption{Pokrycie instrukcji i gałęzi przed i po uzupełnieniu testów
+(coverage.py z opcją \kod{-{}-cov-branch}).}
+\label{tab:pokrycie}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Zakres & Testy & Instr. przed & Gałęzie przed & Instr. po & Gałęzie po\\
+\midrule
+\kod{wplac} & 4 & 11,11\% & 0\% & 100\% & 100\%\\
+\kod{wyplac} & 8 & 11,11\% & 0\% & 100\% & 100\%\\
+\kod{przelew} & 8 & 11,76\% & 0\% & 100\% & 100\%\\
+Wybrane metody & 20 & 11,43\% & 0\% & 100\% & 100\%\\
+Cały moduł & -- & 41,61\% & 7,41\% & 64,60\% & 42,59\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+W wybranych metodach pokrycie wzrosło z 4/35 linii i 0/16 gałęzi do
+35/35 linii i 16/16 gałęzi. Uzupełnienie domknęło pięć gałęzi, które
+zostawały po ścieżkach sukcesu i kwoty zero: nieliczbową wpłatę
+(l.~136), wypłatę z konta zablokowanego (l.~152) oraz blokadę źródła,
+brak środków i limit systemowy w przelewie (l.~170, 178, 182).
+
+\textbf{Wykryte niezgodności.} Wynik zestawu: 15 passed, 5 xfailed.
+Pięć testów \kod{xfail(strict=True)} dokumentuje trzy przyczyny:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \kod{wyplac} nie kontroluje salda: wypłata 100,01 zł przy saldzie
+  100 zł daje $-0{,}01$ zł (1 test),
+\item \kod{wyplac} nie kontroluje limitu dziennego: wypłata 5000,01 zł
+  przy saldzie 10\,000 zł zostaje przyjęta, podobnie wypłata 100,01 zł
+  po wcześniejszej wypłacie lub przelewie 4900 zł tego samego dnia (3 testy),
+\item komunikat \kod{KontoZablokowane} w \kod{przelew} zawiera dosłowne
+  \kod{\{numer\_z\}} zamiast numeru konta (1 test); sama odmowa przelewu
+  i brak zmiany salda są poprawne.
+\end{itemize}
+
+\textbf{Wniosek.} Metoda \kod{wyplac} ma 100\% pokrycia instrukcji
+i gałęzi, a mimo to zawiera dwie krytyczne usterki. Brakująca kontrola
+salda i limitu nie tworzy w kodzie żadnej gałęzi, więc narzędzie nie ma
+czego zmierzyć. Pokrycie mówi, że istniejący kod został wykonany, a nie że
+kod zawiera wszystko, czego wymaga specyfikacja.
+
+\subsection{Testy mutacyjne}
+
+Zielony zestaw P2 poddano analizie mutacyjnej narzędziem pytest-gremlins.
+Mutowano cały moduł \kod{zespol\_A.py}. Mutation score liczono jako
+stosunek mutantów zabitych do wszystkich; żadnego nie wyłączono
+z mianownika. Oba przebiegi zakończyły się bez timeoutów i błędów.
+
+\begin{table}[H]
+\centering\small
+\caption{Mutation score przed i po dopisaniu testów
+(\kod{tests/test\_p3.py}).}
+\label{tab:mutacje}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Zakres & Mutanty & Zabite przed & Zabite po & Score przed $\to$ po\\
+\midrule
+\kod{wplac} (l.~135--145) & 6 & 5 & 6 & 83,33\% $\to$ 100\%\\
+\kod{wyplac} (l.~151--161) & 6 & 5 & 6 & 83,33\% $\to$ 100\%\\
+\kod{przelew} (l.~169--190) & 10 & 8 & 10 & 80,00\% $\to$ 100\%\\
+Wybrane metody & 22 & 18 & 22 & 81,82\% $\to$ 100\%\\
+Cały moduł & 66 & 28 & 33 & 42,42\% $\to$ 50,00\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Przeanalizowano ręcznie pięć przetrwałych mutantów
+(tabela~\ref{tab:mutanty}). Żaden nie jest równoważny: dla każdego istnieje
+poprawny scenariusz, w którym wynik mutanta różni się od oryginału.
+Wszystkie wskazywały brakujący przypadek testowy albo brakującą asercję.
+
+\begin{table}[H]
+\centering\small
+\caption{Przeanalizowane mutanty (prefiks identyfikatora
+\kod{zespol\_A\_091d\_}) i testy, które je zabijają.}
+\label{tab:mutanty}
+\begin{tabularx}{\textwidth}{@{}l r >{\raggedright\arraybackslash}p{3.3cm} L L@{}}
+\toprule
+ID & Linia & Mutacja & Dlaczego przetrwał & Dopisany test\\
+\midrule
+g026 & 139 & \kod{<= 0} $\to$ \kod{<= 1} w \kod{wplac} &
+  Testy sprawdzały tylko zero i 25,25 zł. &
+  Wpłata 0,01 zł: wynik, saldo 10\,000,01 zł, wpis w historii.\\
+g032 & 155 & \kod{<= 0} $\to$ \kod{<= 1} w \kod{wyplac} &
+  Wypłata 1 zł dotyczyła konta zablokowanego i kończyła się przed
+  walidacją kwoty. &
+  Wypłata 0,01 zł: wynik, saldo 9\,999,99 zł, wpis w historii.\\
+g038 & 174 & \kod{<= 0} $\to$ \kod{<= 1} w \kod{przelew} &
+  Przelewy 1 zł występowały tylko w scenariuszach blokady i braku konta. &
+  Przelew 0,01 zł: oba salda i oba wpisy historii.\\
+g041 & 181 & \kod{>} $\to$ \kod{>=} w \kod{przelew} &
+  Sprawdzano tylko 1\,000\,000,01 zł, odrzucane przez obie wersje. &
+  Przelew równy limitowi 1\,000\,000 zł przy saldzie 1\,000\,001 zł:
+  sukces, salda, historia.\\
+g017 & 104 & \kod{return konto} $\to$ \kod{None} w \kod{utworz\_konto} &
+  Fixture ignorowała wynik metody, testy korzystały z \kod{bank.konta}. &
+  Zwrócony obiekt jest tym zapisanym; numer, właściciel, saldo,
+  status, pusta historia.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Porównanie raportów JSON (\kod{raport/p3/przed}, \kod{raport/p3/po})
+potwierdza, że dokładnie te pięć mutantów zmieniło status
+z \kod{survived} na \kod{zapped}. Pozostałe 33 przetrwałe mutanty leżą
+w kodzie, którego zestaw P2 nie obejmował: procesor zewnętrzny, walidacja
+numeru konta, odsetki, historia w okresie, wyciąg i przelew zewnętrzny.
+
+\textbf{Wniosek.} Łączne pokrycie linii i gałęzi całego modułu było
+identyczne przed i po dopisaniu pięciu testów: 59\%. Nowe testy nie
+wykonują żadnej nowej ścieżki, tylko sprawdzają pominięte granice kwot
+i wynik \kod{utworz\_konto}. Testy mutacyjne oceniają więc jakość danych
+testowych i asercji, której pokrycie nie widzi: wykonanie linii
+z warunkiem \kod{kwota <= 0} nie oznaczało, że jego granica została
+sprawdzona.
+
+% =====================================================================
+\section{Testy funkcjonalne i niefunkcjonalne (P3)}
+\label{sec:funkcjonalne}
+
+\subsection{Klasy równoważności i wartości brzegowe}
+
+Testy zaprojektowano czarnoskrzynkowo, wyłącznie na podstawie
+dokumentacji, dla metod \kod{utworz\_konto}, \kod{zablokuj\_konto}
+i \kod{odblokuj\_konto}. Wyznaczono 14 klas równoważności
+(tabela~\ref{tab:klasy}): 8 dla tworzenia konta i po 3 dla blokowania
+i odblokowania.
+
+\begin{table}[H]
+\centering\small
+\caption{Klasy równoważności. UK: tworzenie konta, ZK: blokowanie,
+OK: odblokowanie.}
+\label{tab:klasy}
+\begin{tabularx}{\textwidth}{@{}l L >{\raggedright\arraybackslash}p{5cm}@{}}
+\toprule
+ID & Klasa i reprezentant & Oczekiwany wynik\\
+\midrule
+UK-N1 & Poprawny numer, konto nie istnieje: \kod{1234567895}. &
+  Utworzenie i zwrócenie \kod{Konto}.\\
+UK-N2 & Poprawny numer istniejącego konta. & \kod{ValueError}.\\
+UK-N3 & Numer krótszy niż 10 znaków: \kod{12345}. & \kod{ValueError}.\\
+UK-N4 & Numer dłuższy niż 10 znaków: \kod{123456789012}. & \kod{ValueError}.\\
+UK-N5 & 10 znaków, w tym niecyfra: \kod{12345A7895}. & \kod{ValueError}.\\
+UK-N6 & 10 cyfr, błędna cyfra kontrolna: \kod{1234567890}. & \kod{ValueError}.\\
+UK-W1 & Dowolna nazwa właściciela typu \kod{str}. & Zapis nazwy bez zmian.\\
+UK-S1 & Liczbowe saldo początkowe: 1000. & Saldo równe podanemu, typu
+  \kod{Decimal}.\\
+ZK-N1 & Istniejące konto aktywne. & Status \kod{zablokowane}.\\
+ZK-N2 & Istniejące konto już zablokowane. & Status bez zmian, bez błędu.\\
+ZK-N3 & Konto nie istnieje. & \kod{KontoNieIstnieje}.\\
+OK-N1 & Istniejące konto zablokowane. & Status \kod{aktywne}.\\
+OK-N2 & Istniejące konto już aktywne. & Status bez zmian, bez błędu.\\
+OK-N3 & Konto nie istnieje. & \kod{KontoNieIstnieje}.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Wartości brzegowe:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item długość numeru 9/10/11 znaków (błąd/sukces/błąd) oraz numer pusty,
+\item cyfra kontrolna 4/5/6 dla prefiksu \kod{123456789}
+  (błąd/sukces/błąd), skrajne poprawne numery \kod{0000000000}
+  i \kod{9000000009},
+\item litera na początku, w środku i na końcu numeru (zawsze błąd),
+\item pierwsze i drugie utworzenie tego samego numeru (sukces, potem
+  \kod{ValueError}; pierwotne konto bez zmian),
+\item nazwa właściciela o długości 0 i 1, ze spacjami i polskimi znakami,
+\item saldo $-0{,}01$, $0$, $0{,}01$ i 1000 oraz pominięcie argumentu
+  (domyślnie 0),
+\item ponowienie blokady i odblokowania (bez błędu, saldo i historia
+  bez zmian).
+\end{itemize}
+
+\subsection{Tablica decyzyjna}
+
+\begin{table}[H]
+\centering\small
+\caption{Tablica decyzyjna dla \kod{utworz\_konto}. Znak ,,--'' oznacza
+warunek nieistotny dla wyniku.}
+\label{tab:decyzje}
+\begin{tabular}{@{}lccccl@{}}
+\toprule
+Reguła & Długość 10 & Same cyfry & Kontrolna OK & Konto istnieje & Wynik\\
+\midrule
+D1 & nie & -- & -- & -- & \kod{ValueError}\\
+D2 & tak & nie & -- & -- & \kod{ValueError}\\
+D3 & tak & tak & nie & -- & \kod{ValueError}\\
+D4 & tak & tak & tak & tak & \kod{ValueError}\\
+D5 & tak & tak & tak & nie & obiekt \kod{Konto}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Wynik.} Zestaw \kod{tests/test\_p4.py} liczy 30 przypadków po
+parametryzacji i pokrywa wszystkie 14 klas, wskazane granice i 5 reguł
+decyzyjnych: \textbf{30 passed}. W badanym zakresie nie ujawniono
+rozbieżności względem dokumentacji. Szczegółowa analiza znajduje się
+w pliku \kod{raport/p4\_klasy\_równoważności.md}.
+
+Dwa spostrzeżenia mają znaczenie dla całości projektu. Po pierwsze,
+projektowanie testów ze specyfikacji zmusiło do odpowiedzi na pytanie,
+co dokumentacja faktycznie mówi o saldzie początkowym. Nie ustala ona
+dolnej granicy, dlatego awarię nr 8 z P1 przeklasyfikowano na hipotezę
+(sekcja~\ref{sec:baseline-korekta}). Po drugie, brak rozbieżności
+w tych trzech metodach nie przeczy wynikom P2: usterki tego wariantu SUT
+skupiają się w operacjach pieniężnych, a nie w zarządzaniu kontami.
+
+\subsection{Współbieżność}
+
+Test \kod{test\_wplac\_wspolbieznie\_na\_to\_samo\_konto} uruchamia
+100 wątków, z których każdy wykonuje jedną wpłatę 10 zł na to samo konto.
+Bariera synchronizuje start, a wyjątek w dowolnym wątku oznacza
+niepowodzenie testu. Oczekiwany stan to saldo
+$10\,000 + 100 \cdot 10 = 11\,000$ zł i 100 wpisów historii typu
+\kod{wplata}. W kontrolowanej serii (\kod{scripts/pomiary\_p5.py}, każda
+próba na nowym obiekcie banku) \textbf{przeszło 20 z 20 prób}; nie
+wykryto utraty aktualizacji ani niespójności historii.
+
+W próbach wstępnych z inną liczbą wątków uzyskano 72 wyniki poprawne
+i jedno niepowodzenie: przy 100\,000 wątków system operacyjny odmówił
+utworzenia kolejnego wątku (\kod{RuntimeError: can't start new thread}).
+Było to wyczerpanie zasobów środowiska, a nie błąd SUT. Ten sam problem
+wrócił później w CI (sekcja~\ref{sec:ci}).
+
+\subsection{Obciążenie i przepustowość}
+
+10\,000 sekwencyjnych wpłat po 10 zł zajęło 0,034743 s; saldo końcowe
+110\,000 zł i 10\,000 wpisów historii były poprawne. Czas mierzono
+funkcją \kod{perf\_counter()} wokół samej pętli operacji. Następnie
+porównano wykonanie sekwencyjne z pulą 8 wątków
+(\kod{ThreadPoolExecutor}): po 5 prób każdego wariantu w naprzemiennej
+kolejności, każda na nowym koncie. Przepustowość liczono jako
+$Q = N/t$ dla $N = 10\,000$ operacji.
+
+\begin{table}[H]
+\centering\small
+\caption{Mediany z 5 prób po 10\,000 wpłat (pomiar z 9.11.2026,
+Python 3.14.8 z włączonym GIL).}
+\label{tab:przepustowosc}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Wariant & Czas [s] & Przepustowość [op./s]\\
+\midrule
+Sekwencyjnie & 0,023891 & 418\,571,73\\
+Pula 8 wątków & 0,192346 & 51\,989,59\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Wariant wielowątkowy był około 8 razy wolniejszy. Operacja jest bardzo
+krótka i wykonuje się pod GIL, więc wątki nie dają równoległości, a narzut
+obsługi 10\,000 zadań w puli dominuje nad czasem samych wpłat. Czasy
+zależą od chwilowego obciążenia maszyny (w innych uruchomieniach stosunek
+wynosił od 4,8 do 8), ale kierunek wyniku był zawsze ten sam.
+
+\textbf{Wniosek.} Testy niefunkcjonalne nie ujawniły nowych błędów salda.
+Nie dowodzą jednak bezpieczeństwa współbieżnego: \kod{wplac} modyfikuje
+saldo bez blokady (\kod{konto.saldo += kwota} to odczyt, obliczenie
+i zapis), a bariera nie wymusza niekorzystnego przeplotu wewnątrz metody.
+Ryzyko potwierdził dopiero przegląd kodu (sekcja~\ref{sec:statyczna}).
+To przykład usterki, której testy dynamiczne w praktyce nie potrafią
+wywołać na żądanie.
+
+% =====================================================================
+\section{Analiza statyczna (P4)}
+\label{sec:statyczna}
+
+\subsection{Metryki złożoności}
+
+Złożoność cyklomatyczną (CC) i indeks utrzymywalności (MI) zmierzono
+Radonem 6.0.1 na wersji SUT sprzed dopisania mechanizmów odporności
+(18 metod).
+
+\begin{table}[H]
+\centering\small
+\caption{Złożoność cyklomatyczna metod SUT.}
+\label{tab:cc}
+\begin{tabular}{@{}lr@{\hspace{1.2cm}}lr@{}}
+\toprule
+Metoda & CC & Metoda & CC\\
+\midrule
+\kod{BankSystem.wyciag\_miesieczny} & 6 & \kod{BankSystem.utworz\_konto} & 3\\
+\kod{BankSystem.\_numer\_poprawny} & 5 & \kod{ZewnetrznyProcesor.wyslij\_przelew} & 3\\
+\kod{BankSystem.przelew} & 5 & \kod{BankSystem.nalicz\_odsetki} & 2\\
+\kod{BankSystem.przelew\_zewnetrzny} & 5 & \kod{BankSystem.\_pobierz\_konto} & 2\\
+\kod{BankSystem.\_suma\_dzisiejszych\_wyplat} & 4 & \kod{Konto.dodaj\_wpis} & 2\\
+\kod{BankSystem.wplac} & 3 & \kod{ZewnetrznyProcesor.\_\_init\_\_} & 2\\
+\kod{BankSystem.wyplac} & 3 & \kod{BankSystem.zablokuj\_konto} & 1\\
+\kod{BankSystem.historia\_w\_okresie} & 3 & \kod{BankSystem.odblokuj\_konto} & 1\\
+ & & \kod{Konto.\_\_init\_\_}, \kod{BankSystem.\_\_init\_\_} & 1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Wszystkie metody mieszczą się w przedziale 1--10 (niska złożoność).
+Indeks utrzymywalności całego pliku wynosi \textbf{42,55/100}
+(kategoria A Radona, powyżej progu 20). Najwyższy wynik ma
+\kod{wyciag\_miesieczny} (6): pętla po historii, warunek roku i miesiąca
+z operatorem \kod{and} oraz zagnieżdżone \kod{if}/\kod{elif}
+klasyfikujące wpływy i wypływy.
+
+\subsection{Flake8}
+
+Dla pliku SUT Flake8 zgłosił dwa rodzaje uwag:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{F541} (l.~99 i 170): f-string bez pól. Podwójne klamry
+  powodują wyświetlanie dosłownego \kod{\{numer\}} i \kod{\{numer\_z\}}.
+  To rzeczywista usterka, wykryta wcześniej dynamicznie w P1 (awaria nr 6)
+  i w P2 (test \kod{xfail}).
+\item \textbf{E501} (l.~40, 51, 85, 127, 196, 233): linie dłuższe niż
+  79 znaków; uwaga o stylu bez wpływu na działanie.
+\end{itemize}
+Pozostałe 40 zgłoszeń dotyczy testów i skryptów (E501, W293, W391).
+Fałszywych alarmów nie stwierdzono.
+
+\subsection{Ręczny przegląd kodu}
+
+Każdy członek zespołu przejrzał kod niezależnie, a notatki połączono
+(\kod{obserwacje\_marek.md}, \kod{raport/p6\_przeglad\_kodu.md}).
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \kod{wyplac} (l.~148--161) nie sprawdza salda ani limitu dziennego.
+  Stała \kod{LIMIT\_DZIENNY\_WYPLAT} i pomocnik
+  \kod{\_suma\_dzisiejszych\_wyplat} istnieją, ale nie są używane.
+\item \kod{nalicz\_odsetki} (l.~199) wykonuje \kod{range(miesiace - 1)}:
+  nalicza odsetki o jeden raz za mało i nie waliduje liczby miesięcy.
+\item \kod{wyciag\_miesieczny} (l.~221--233) zwraca bieżące saldo jako
+  \kod{saldo\_koncowe} także dla miesiąca historycznego i pomija typ
+  \kod{przelew\_zewnetrzny} w sumie wypłat.
+\item W \kod{przelew} (l.~181) limit 1\,000\,000 zł dotyczy pojedynczej
+  operacji, choć komunikat nazywa go dziennym.
+\item Blokada \kod{self.\_lock} chroni tylko przelew wewnętrzny. Wpłaty,
+  wypłaty i przelewy zewnętrzne zmieniają te same dane bez niej.
+\item Brak kontroli skończoności kwot: przez \kod{wplac} można dopisać
+  do salda dodatnią nieskończoność.
+\end{itemize}
+
+\subsection{Złożoność a usterki znalezione testami}
+
+Metody o najwyższym CC tylko częściowo pokrywają się z miejscami usterek.
+\kod{wyciag\_miesieczny} (6) i \kod{przelew} (5) rzeczywiście mają
+problemy, ale \kod{\_numer\_poprawny} (5) przeszedł wszystkie 30 testów
+z sekcji~\ref{sec:funkcjonalne}. Z kolei najpoważniejsze potwierdzone
+usterki leżą w metodach prostych: \kod{wyplac} (CC 3) i
+\kod{nalicz\_odsetki} (CC 2).
+
+\textbf{Wniosek.} CC wskazuje kod wymagający uważnego czytania, ale nie
+mierzy poprawności reguł biznesowych. Przegląd był jedyną techniką, która
+znalazła usterki wyciągu i brak synchronizacji, bo żaden wcześniejszy test
+nie zawierał odpowiedniego scenariusza. Przegląd pokazał też od razu
+przyczynę usterek znanych z P1: nieużywaną stałą limitu i błędny zakres
+pętli odsetek.
+
+% =====================================================================
+\section{Automatyzacja: pipeline CI (P5)}
+\label{sec:ci}
+
+\subsection{Konfiguracja}
+
+Pipeline GitHub Actions (\kod{.github/workflows/testy.yml}) uruchamia się
+przy każdym \kod{push} i \kod{pull\_request} na maszynie
+\kod{ubuntu-latest} i wykonuje kolejno:
+\begin{enumerate}\setlength{\itemsep}{0pt}
+\item \kod{actions/checkout@v4}: pobranie kodu,
+\item \kod{actions/setup-python@v5}: instalacja Pythona 3.14,
+\item \kod{pip install -r requirements-test.txt}: przypięte wersje
+  pytest, pytest-cov i pytest-gremlins,
+\item \kod{pytest -{}-cov=zespol\_A -{}-cov-branch
+  -{}-cov-report=term-missing}: wszystkie testy z katalogu \kod{tests/}
+  z pomiarem pokrycia instrukcji i gałęzi.
+\end{enumerate}
+Kod wyjścia \kod{pytest} nie jest przechwytywany, więc każdy niezaliczony
+test kończy przebieg niepowodzeniem. Testy \kod{xfail(strict=True)} nie
+psują wyniku, dopóki dokumentowana usterka istnieje.
+
+\subsection{Weryfikacja działania}
+
+\begin{table}[H]
+\centering\small
+\caption{Przebiegi pipeline'u podczas weryfikacji.}
+\label{tab:ci}
+\begin{tabularx}{\textwidth}{@{}l L l@{}}
+\toprule
+Commit & Zmiana & Wynik\\
+\midrule
+\kod{de2440d} & dodanie pipeline'u & czerwony: test współbieżności\\
+\kod{c7ef185} & celowo zepsuta asercja w \kod{test\_poprawna\_operacja}
+  (\kod{10025.25} $\to$ \kod{10025.26}) & czerwony\\
+\kod{16d8682} & przywrócenie asercji & czerwony: test współbieżności\\
+\kod{4d38a48} & test współbieżności: 100 zamiast 10\,000 wątków &
+  zielony: 53 passed, 5 xfailed\\
+\kod{dc5ff7c} & ponownie zepsuta asercja & czerwony: 1 failed\\
+\kod{ac81978} & przywrócenie asercji & zielony: 53 passed, 5 xfailed\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{p7/przebiegi_ci.png}
+\caption{Przebiegi \#5--\#8 w zakładce Actions: zielony, czerwony
+(celowo zepsuty test), zielony, zielony.}
+\label{fig:ci}
+\end{figure}
+
+W nieudanym przebiegu krok testów zgłosił
+\kod{FAILED tests/test\_p2.py::test\_poprawna\_operacja[wplac-wplata]}
+z \kod{AssertionError} w linii 33, co od razu wskazuje test i asercję.
+
+Pierwszy przebieg był czerwony, choć lokalnie wszystkie testy
+przechodziły. Test współbieżności uruchamiał wtedy 10\,000 wątków
+i na runnerze GitHub kończył się
+\kod{RuntimeError: can't start new thread}. Test zależał od zasobów
+konkretnej maszyny; liczbę wątków zmniejszono do 100, zgodnie
+z konfiguracją pomiaru z sekcji~\ref{sec:funkcjonalne}.
+
+\textbf{Wniosek.} Pipeline nie dodaje nowych testów, ale gwarantuje, że
+cały zestaw jest uruchamiany przy każdej zmianie i że wynik jest powiązany
+z konkretnym commitem. Celowo wprowadzony błąd został zgłoszony
+automatycznie, z nazwą testu i linią asercji. Pipeline ujawnił też test,
+który działał tylko na komputerze autora. Warunkiem wartości CI jest
+przekazanie kodu wyjścia testów: przebieg zawsze zielony dawałby fałszywe
+poczucie bezpieczeństwa.
+
+% =====================================================================
+\section{Model wzrostu niezawodności i wzorce odporności (P5)}
+\label{sec:model}
+
+\subsection{Dopasowanie modelu Goel-Okumoto}
+
+Własny wariant SUT dostarcza zbyt mało usterek do dopasowania modelu,
+dlatego zgodnie z instrukcją użyto wspólnego zbioru 32 usterek
+(\kod{usterki\_historyczne.csv}). Czasy wykrycia posortowano rosnąco,
+a $m$ to numer kolejnej usterki. Model
+\[
+  m(t) = N\left(1 - e^{-bt}\right)
+\]
+dopasowano nieliniową metodą najmniejszych kwadratów
+(\kod{scipy.optimize.curve\_fit}, punkt startowy $N = 50$, $b = 0{,}02$)
+skryptem \kod{scripts/dopasowanie\_p8.py}.
+
+\begin{table}[H]
+\centering\small
+\caption{Wynik dopasowania (pełny zapis: \kod{raport/p8/dopasowanie.txt}).}
+\label{tab:go}
+\begin{tabularx}{\textwidth}{@{}l l L@{}}
+\toprule
+Parametr & Wartość & Znaczenie\\
+\midrule
+$N$ & $48{,}4 \pm 3{,}6$ & szacowana całkowita liczba usterek\\
+$b$ & $0{,}0196 \pm 0{,}0021$\,h$^{-1}$ & tempo wykrywania usterek\\
+znalezione & 32 & usterki wykryte do $t = 52{,}65$\,h\\
+pozostałe & $N - 32 \approx 16{,}4$ & usterki jeszcze niewykryte\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{p8/goel_okumoto.pdf}
+\caption{Skumulowana liczba usterek w czasie i dopasowana krzywa modelu;
+linia przerywana to ekstrapolacja poza dane.}
+\label{fig:go}
+\end{figure}
+
+Reszty mieszczą się w przedziale $\pm 2$ usterki, a w ostatniej
+obserwacji model daje $m = 31{,}1$ wobec 32 zaobserwowanych.
+
+\textbf{Interpretacja.} Model przewiduje łącznie około 48 usterek,
+z których znaleziono 32, czyli około dwóch trzecich. Pozostaje około 16;
+przy niepewności $N$ realny zakres to mniej więcej 13--20. Bieżąca
+intensywność wykrywania
+\[
+  \lambda(t) = N b\, e^{-bt}
+\]
+wynosi w $t = 52{,}65$\,h około 0,34 usterki na godzinę, czyli jedna nowa
+usterka co około 3 godziny testów. Kolejne 50 godzin testów ujawniłoby
+według modelu jeszcze około 11 usterek, a 90\% wszystkich zostałoby
+wykrytych dopiero po $\ln 10 / b \approx 118$ godzinach.
+
+Krzywa nie zbliżyła się do asymptoty, więc system opisany tymi danymi nie
+jest gotowy do wydania i warto testować dalej. Na korzyść przemawia to, że
+wszystkie trzy usterki krytyczne wykryto w pierwszych 13 godzinach,
+a po 33\,h pojawiały się głównie usterki drobne. Ekstrapolację trzeba
+traktować ostrożnie: 32 punkty to niewiele, a model zakłada usuwanie
+usterek bez wprowadzania nowych i stałą intensywność testów.
+
+\subsection{Wzorce odporności}
+\label{sec:odpornosc}
+
+Metoda \kod{przelew\_zewnetrzny} jest celowo naiwna: wykonuje jedną próbę,
+więc pierwsza awaria \kod{ZewnetrznyProcesor} kończy przelew wyjątkiem
+\kod{ProcesorNiedostepny}. W \kod{zespol\_A.py} dopisano dwa mechanizmy,
+nie zmieniając samej metody.
+
+\textbf{Retry z rosnącym odstępem.} Funkcja \kod{przelew\_z\_ponawianiem}
+ponawia wyłącznie \kod{ProcesorNiedostepny}, maksymalnie 3 próby,
+czekając $2^{k-1}$\,s po $k$-tej nieudanej próbie (1\,s, potem 2\,s).
+Po ostatniej porażce wyjątek jest przekazywany dalej. Inne błędy, na
+przykład \kod{ValueError} dla kwoty 0, nie są ponawiane. Saldo zmienia się
+dopiero po przyjęciu przelewu przez procesor, więc ponowienie nie grozi
+podwójnym obciążeniem konta.
+
+\textbf{Circuit breaker (zadanie opcjonalne).} Klasa
+\kod{CircuitBreaker(prog=3, czas\_otwarcia=30)} opakowuje wywołanie
+przelewu. W stanie zamkniętym liczy kolejne awarie procesora (sukces
+zeruje licznik). Po trzech awariach z rzędu obwód się otwiera: przez 30\,s
+procesor nie jest wywoływany, a od razu zgłaszany jest \kod{ObwodOtwarty}
+(podklasa \kod{ProcesorNiedostepny}). Po tym czasie obwód jest półotwarty
+i przepuszcza jedną próbę: sukces go zamyka, porażka otwiera ponownie.
+
+\subsection{Test z kontrolowanym procesorem}
+
+Procesorem sterowano generatorem \kod{random.Random(1)} albo stałą
+sekwencją wartości. W testach podmieniono \kod{time.sleep} i zegar
+breakera, więc odstępy i upływ czasu są sprawdzane bez rzeczywistego
+czekania. Konto źródłowe startuje z saldem 10\,000 zł.
+
+\begin{table}[H]
+\centering\small
+\caption{Wersja naiwna i odporna w tych samych scenariuszach awarii
+($p$: prawdopodobieństwo awarii procesora).}
+\label{tab:odpornosc}
+\begin{tabularx}{\textwidth}{@{}L L L@{}}
+\toprule
+Scenariusz & Wersja naiwna & Wersja odporna\\
+\midrule
+$p = 0{,}5$, pierwsza próba pada &
+  \kod{ProcesorNiedostepny}, 1 wywołanie, saldo bez zmian &
+  retry: przelew zaksięgowany w 2. próbie, odstęp 1\,s,
+  saldo $10\,000 \to 9\,900$\\
+dwie awarie, trzecia próba przyjęta &
+  błąd po 1. próbie &
+  retry: zaksięgowano, odstępy 1\,s i 2\,s, jeden wpis w historii\\
+$p = 1{,}0$, procesor zawsze pada &
+  \kod{ProcesorNiedostepny}, 1 wywołanie &
+  retry: wyjątek po 3 wywołaniach; saldo i historia bez zmian\\
+kwota 0 & \kod{ValueError} &
+  retry: \kod{ValueError}, 0 wywołań procesora, brak ponowień\\
+$p = 1{,}0$, breaker z progiem 3 &
+  każde wywołanie trafia do procesora &
+  po 3 awariach obwód otwarty; przy $t = 29{,}9$\,s \kod{ObwodOtwarty}
+  bez wywołania procesora\\
+breaker półotwarty, próba pada & -- &
+  1 wywołanie, obwód znów otwarty na 30\,s\\
+breaker półotwarty, próba udana & -- &
+  przelew zaksięgowany, obwód zamknięty, licznik wyzerowany\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Wszystkie 9 testów z \kod{tests/test\_p8.py} przechodzi. Zapisy przebiegów
+znajdują się w \kod{raport/p8/ponawianie.txt}
+i \kod{raport/p8/circuit\_breaker.txt}.
+
+\textbf{Wniosek.} W wersji naiwnej każda chwilowa awaria procesora kończy
+przelew błędem dla klienta. Retry maskuje awarie przejściowe: przy
+$p = 0{,}5$ prawdopodobieństwo niepowodzenia spada z 50\% do
+$0{,}5^3 = 12{,}5\%$. Ceną jest dłuższy czas odpowiedzi (do 3\,s czekania).
+Przy długiej niedostępności sam retry szkodzi, bo każde wywołanie wykonuje
+wszystkie próby; wtedy circuit breaker przestaje obciążać procesor
+i zwraca błąd natychmiast. Oba mechanizmy zachowują spójność danych.
+
+% =====================================================================
+\section{Podsumowanie}
+\label{sec:podsumowanie}
+
+\subsection{Stan końcowy projektu}
+
+\begin{table}[H]
+\centering\small
+\caption{Rozwój zestawu testów w kolejnych blokach. Pokrycie dotyczy
+całego pliku \kod{zespol\_A.py}.}
+\label{tab:rozwoj}
+\begin{tabularx}{\textwidth}{@{}L r l r r@{}}
+\toprule
+Etap & Testy & Wynik & Instrukcje & Gałęzie\\
+\midrule
+Zestaw początkowy (3 testy braku konta) & 3 & 3 passed & 41,61\% & 7,41\%\\
+Pokrycie trzech metod & 20 & 15 passed, 5 xfailed & 64,60\% & 42,59\%\\
+Testy po analizie mutacyjnej & 25 & 20 passed, 5 xfailed & 64,60\% & 42,59\%\\
+Klasy równoważności i granice & 55 & 50 passed, 5 xfailed & -- & --\\
+Współbieżność i obciążenie (stan w CI) & 58 & 53 passed, 5 xfailed & 68\% & --\\
+Wzorce odporności (stan końcowy) & 67 & 62 passed, 5 xfailed & 83,76\% & 66,67\%\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Stan końcowy zmierzono 7.12.2026 na Pythonie 3.14.10: 165 z 197
+instrukcji i 44 z 66 gałęzi, łącznie 79\%. Plik urósł ze 161 do 197
+instrukcji po dopisaniu mechanizmów odporności, więc wartości procentowe
+z różnych etapów nie mają wspólnego mianownika. Mutation score mierzono
+tylko dla zestawu z bloku P2 (42,42\% $\to$ 50,00\%); nie powtarzano go
+po dodaniu późniejszych testów.
+
+\subsection{Zbiorcza lista usterek SUT}
+
+\begin{table}[H]
+\centering\small
+\caption{Usterki wariantu A i techniki, które je wykryły albo
+potwierdziły.}
+\label{tab:usterki}
+\begin{tabularx}{\textwidth}{@{}r L l L@{}}
+\toprule
+Nr & Usterka & Dotkliwość & Wykrycie i potwierdzenie\\
+\midrule
+1 & \kod{wyplac}: brak kontroli salda i limitu dziennego & krytyczna &
+  eksploracja (nr 16, 18), 4 testy \kod{xfail}, przegląd kodu\\
+2 & \kod{nalicz\_odsetki}: o jedno naliczenie za mało & poważna &
+  eksploracja (nr 25), przegląd kodu\\
+3 & \kod{nalicz\_odsetki}: brak walidacji liczby miesięcy & poważna &
+  eksploracja (nr 26), przegląd kodu\\
+4 & \kod{wyciag\_miesieczny}: brak walidacji numeru miesiąca & poważna &
+  eksploracja (nr 28)\\
+5 & komunikaty z dosłownym \kod{\{numer\}} i \kod{\{numer\_z\}} & drobna &
+  eksploracja (nr 6), 1 test \kod{xfail}, Flake8 F541, przegląd kodu\\
+\midrule
+6 & \kod{wyciag\_miesieczny}: bieżące saldo jako saldo końcowe miesiąca;
+  pominięte przelewy zewnętrzne & poważna & tylko przegląd kodu\\
+7 & brak blokady w \kod{wplac}, \kod{wyplac} i \kod{przelew\_zewnetrzny} &
+  poważna & tylko przegląd kodu; 20/20 prób współbieżnych bez błędu\\
+8 & \kod{wplac}: przyjęcie kwoty nieskończonej & poważna &
+  tylko przegląd kodu\\
+\midrule
+9 & ujemne saldo początkowe przy tworzeniu konta & do ustalenia &
+  eksploracja (nr 8); dokumentacja nie określa granicy\\
+10 & limit przelewu 1\,000\,000 zł nazwany dziennym, liczony na operację &
+  do ustalenia & przegląd kodu; wymaga doprecyzowania specyfikacji\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Pozycje 1--5 są potwierdzone wykonaniem kodu i odpowiadają defektom
+policzonym w baseline. Pozycje 6--8 wynikają z lektury kodu i nie mają
+jeszcze testów automatycznych; dotkliwość jest tu oceną zespołu.
+Pozycje 9--10 to niejasności specyfikacji.
+
+\subsection{Co dała każda technika}
+
+\begin{table}[H]
+\centering\small
+\caption{Wkład poszczególnych technik.}
+\label{tab:techniki}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} L L@{}}
+\toprule
+Technika & Co wykryła & Czego nie widzi\\
+\midrule
+Eksploracja z loggerem & wszystkie 5 potwierdzonych rodzajów usterek,
+  w tym krytyczną &
+  logger rejestruje tylko wyjątki; 6 z 7 awarii było cichych\\
+Pokrycie kodu & kod niewykonany przez testy & brakującego kodu:
+  \kod{wyplac} ma 100\% pokrycia i krytyczną usterkę\\
+Testy mutacyjne & 5 luk w danych testowych i asercjach & usterek SUT;
+  ocenia testy, nie program\\
+Klasy równoważności, granice, tablica decyzyjna & niejasność specyfikacji
+  salda początkowego & usterek poza wybranymi metodami\\
+Współbieżność i obciążenie & zależność testu od zasobów maszyny; brak
+  zysku z wątków & wyścigu, który istnieje w kodzie\\
+Metryki i Flake8 & błędne f-stringi (F541) & reguł biznesowych; usterki
+  leżą w metodach o CC 2--3\\
+Przegląd kodu & 3 nowe usterki i przyczyny znanych & nie daje dowodu
+  wykonania; wymaga potwierdzenia testem\\
+CI & test działający tylko lokalnie; celowo zepsutą asercję & nie tworzy
+  nowych testów\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Najważniejszy wniosek}
+
+\textbf{Najgroźniejsze usterki tego systemu polegają na braku kodu,
+a nie na błędnym kodzie, i dlatego żadna miara oparta na istniejącym
+kodzie ich nie wskazuje.} Metoda \kod{wyplac} pozwala wypłacić dowolną
+kwotę ponad saldo i limit dzienny. Ma przy tym 100\% pokrycia instrukcji
+i gałęzi, 100\% mutation score, złożoność cyklomatyczną 3 i żadnej uwagi
+Flake8. Każde narzędzie mierzące to, co w kodzie jest, oceniło ją dobrze,
+bo brakującej kontroli nie da się pokryć, zmutować ani policzyć. Usterkę
+znalazły tylko te techniki, które zaczynają od specyfikacji: porównanie
+wyników z dokumentacją w P1 i przegląd kodu z dokumentacją w ręku.
+
+Z tego wynikają trzy praktyczne ustalenia zespołu:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item Wskaźniki pokrycia i mutation score mówią o jakości testów
+  względem kodu. O jakości kodu względem wymagań mówią dopiero testy
+  wyprowadzone ze specyfikacji.
+\item Techniki się uzupełniają, a nie zastępują. Każda znalazła coś,
+  czego nie znalazła żadna inna (tabela~\ref{tab:techniki}), a brak
+  synchronizacji wpłat został wykryty wyłącznie przez czytanie kodu,
+  mimo 20 udanych prób współbieżnych.
+\item Brak wykrytych błędów nie jest dowodem ich braku. Dotyczy to
+  zarówno zielonych testów współbieżności, jak i modelu Goel-Okumoto,
+  który po 52 godzinach testów i 32 znalezionych usterkach nadal
+  przewiduje około 16 niewykrytych.
+\end{itemize}
+
+Najbardziej zaskakujące było dla nas to, że pierwsze zajęcia, z prostym
+skryptem 29 wywołań, wykryły każdy rodzaj usterki potwierdzony później
+testami automatycznymi (testy dołożyły jedynie drugie wystąpienie błędnego
+komunikatu, w \kod{przelew}), a kolejne bloki służyły głównie ich utrwaleniu
+w powtarzalnych testach, poznaniu przyczyn i ocenie, na ile można ufać
+samym testom.
+
+% =====================================================================
+\appendix
+\section{Odtworzenie wyników}
+\label{sec:repro}
+
+Wszystkie polecenia wykonuje się w katalogu głównym repozytorium, na
+Pythonie 3.14, po instalacji zależności testowych. Skrypt dopasowania
+modelu wymaga dodatkowo pakietów NumPy, SciPy i Matplotlib.
+
+\begin{verbatim}
+pip install -r requirements-test.txt
+\end{verbatim}
+
+\textbf{Baseline} (sekcja~\ref{sec:baseline}): 29 wywołań na standardowym
+wyjściu, wyjątki w \kod{awarie.jsonl}.
+\begin{verbatim}
+python3 main.py
+\end{verbatim}
+
+\textbf{Cały zestaw z pokryciem} (to samo polecenie wykonuje CI);
+oczekiwany wynik: 62 passed, 5 xfailed.
+\begin{verbatim}
+pytest --cov=zespol_A --cov-branch --cov-report=term-missing
+\end{verbatim}
+
+\textbf{Pokrycie przed i po} (sekcja~\ref{sec:strukturalne}); zapisane
+pomiary: \kod{raport/p2/przed.json} i \kod{raport/p2/po.json}.
+\begin{verbatim}
+pytest -m baseline --cov=zespol_A --cov-branch --cov-report=term-missing
+pytest tests/test_p2.py --cov=zespol_A --cov-branch --cov-report=term-missing
+python3 scripts/pokrycie_p2.py
+\end{verbatim}
+
+\textbf{Testy mutacyjne}; raporty w \kod{raport/p3/przed}
+i \kod{raport/p3/po}.
+\begin{verbatim}
+pytest --gremlins --gremlin-targets=zespol_A.py \
+  --gremlin-report=console,html,json tests/test_p2.py
+pytest --gremlins --gremlin-targets=zespol_A.py \
+  --gremlin-report=console,html,json tests/test_p2.py tests/test_p3.py
+\end{verbatim}
+
+\textbf{Testy funkcjonalne i niefunkcjonalne}
+(sekcja~\ref{sec:funkcjonalne}); zapis pomiarów:
+\kod{raport/p5/pomiary.txt}.
+\begin{verbatim}
+pytest tests/test_p4.py -q
+python3 scripts/pomiary_p5.py
+\end{verbatim}
+
+\textbf{Analiza statyczna} (sekcja~\ref{sec:statyczna}); zapis wyniku
+Flake8: \kod{flake8-out.txt}. Metryki dotyczą 18 metod pierwotnego SUT;
+na bieżącym pliku Radon wypisze także kod dopisany w P5.
+\begin{verbatim}
+radon cc zespol_A.py -s -a
+radon mi zespol_A.py -s
+flake8
+\end{verbatim}
+
+\textbf{Model i wzorce odporności} (sekcja~\ref{sec:model}).
+\begin{verbatim}
+python3 scripts/dopasowanie_p8.py
+pytest tests/test_p8.py -v
+\end{verbatim}
+
+\end{document}
