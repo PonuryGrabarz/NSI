@@ -1,0 +1,392 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,automata,calc}
+
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+\setbeamertemplate{frame footer}{NSI, Zespół A, zaliczenie projektu}
+\definecolor{czerw}{HTML}{C0392B}
+\definecolor{ziel}{HTML}{1E8449}
+\newcommand{\kod}[1]{\texttt{#1}}
+\newcommand{\zle}[1]{\textcolor{czerw}{\textbf{#1}}}
+\newcommand{\dobrze}[1]{\textcolor{ziel}{\textbf{#1}}}
+
+% ---------------------------------------------------------------------
+% Długość prezentacji. \pelnafalse pomija slajdy oznaczone jako
+% opcjonalne (16 slajdów zamiast 18), a struktura zostaje ta sama.
+\newif\ifpelna
+\pelnatrue
+% ---------------------------------------------------------------------
+
+\title{Niezawodność modułu \kod{BankSystem}}
+\subtitle{Podsumowanie bloków P1--P5}
+\author{Zespół A: Marek Matusik, Tymoteusz Mucha}
+\institute{ANS w Nowym Sączu, Niezawodność systemów informatycznych}
+\date{Zajęcia projektowe nr 10}
+
+\begin{document}
+
+\maketitle
+
+% =====================================================================
+\begin{frame}{System testowany i zespół}
+\textbf{SUT: \kod{zespol\_A.py}}, uproszczony system bankowy
+\begin{itemize}
+\item \kod{BankSystem}: konta, blokada, wpłata, wypłata, przelew,
+  odsetki, historia, wyciąg, przelew zewnętrzny
+\item \kod{Konto}: saldo \kod{Decimal}, historia, status
+\item \kod{ZewnetrznyProcesor}: celowo zawodny procesor płatności
+\end{itemize}
+203 linie, 18 metod, limit dzienny wypłat 5000 zł
+\vfill
+\small Repozytorium: \url{https://github.com/PonuryGrabarz/NSI}
+\end{frame}
+
+% =====================================================================
+\section{Wyniki bloków}
+
+\begin{frame}{P1: baseline}
+\begin{columns}[T]
+\column{0.5\textwidth}
+Scenariusz \kod{main.py}: 29 wywołań eksploracyjnych.
+\begin{itemize}
+\item 7 awarii, 6 przyczyn
+\item $\lambda = 7/29 \approx 0{,}24$ awarii/wywołanie
+\item MTTF $= 4$ wywołania
+\item $D \approx 29{,}6$ defektu/KLOC
+\end{itemize}
+\small Po P3 awaria nr 8 (ujemne saldo początkowe) to hipoteza:
+6 awarii, MTTF $\approx 4{,}67$, $D \approx 24{,}6$.
+\column{0.46\textwidth}
+\begin{alertblock}{Logger widzi tylko 1 z 7 awarii}
+\kod{awarie.jsonl} miał 13 wyjątków, ale 12 to poprawne odmowy.
+Najgroźniejsze awarie to błędne wyniki \emph{bez} wyjątku:\\[3pt]
+wypłata 250 zł przy saldzie 200,25 zł $\to$ saldo $-49{,}75$ zł.
+\end{alertblock}
+\end{columns}
+\end{frame}
+
+\begin{frame}{P2: pokrycie kodu}
+\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Zakres & Instr. przed & Gałęzie przed & Instr. po & Gałęzie po\\
+\midrule
+\kod{wplac}, \kod{wyplac}, \kod{przelew} & 11,43\% & 0\% & \dobrze{100\%} & \dobrze{100\%}\\
+cały moduł & 41,61\% & 7,41\% & 64,60\% & 42,59\%\\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+\raggedright
+3 testy $\to$ 20 testów: \textbf{15 passed, 5 xfailed}
+\begin{exampleblock}{Wniosek}
+\kod{wyplac} ma \textbf{100\% instrukcji i gałęzi}, a nie sprawdza salda
+ani limitu dziennego. Brakująca kontrola nie tworzy gałęzi, więc nie ma
+czego pokryć.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{P2: testy mutacyjne (pytest-gremlins)}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\centering\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Zakres & Przed & Po\\
+\midrule
+3 metody (22) & 81,8\% & \dobrze{100\%}\\
+cały moduł (66) & 42,4\% & 50,0\%\\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+\raggedright
+5 przetrwałych mutantów, \textbf{0 równoważnych}:
+\begin{itemize}
+\item \kod{<= 0} $\to$ \kod{<= 1} w 3 metodach
+\item \kod{>} $\to$ \kod{>=} na limicie przelewu
+\item \kod{return konto} $\to$ \kod{None}
+\end{itemize}
+\column{0.48\textwidth}
+\begin{exampleblock}{Wniosek}
+Pokrycie modułu przed i po dopisaniu 5 testów: \textbf{59\% i 59\%}.
+Mutation score: 42,4\% $\to$ 50\%.\\[3pt]
+Mutacje oceniają dane testowe i asercje, których pokrycie nie widzi:
+wykonanie linii \kod{kwota <= 0} nie znaczy, że sprawdzono jej granicę.
+\end{exampleblock}
+\end{columns}
+\end{frame}
+
+\begin{frame}{P3: testy funkcjonalne}
+\begin{columns}[T]
+\column{0.5\textwidth}
+Czarna skrzynka: \kod{utworz\_konto}, \kod{zablokuj\_konto},
+\kod{odblokuj\_konto}
+\begin{itemize}
+\item 14 klas równoważności
+\item wartości brzegowe: długość 9/10/11, cyfra kontrolna 4/5/6,
+  saldo $-0{,}01$/0/0,01
+\item tablica decyzyjna: 5 reguł
+\end{itemize}
+Wynik: \dobrze{30 passed}, brak rozbieżności.
+\column{0.46\textwidth}
+\begin{block}{Co to dało}
+Projektowanie ze specyfikacji ujawniło, że dokumentacja
+\textbf{nie określa dolnej granicy salda początkowego}.\\[3pt]
+Awarię nr 8 z P1 przeklasyfikowano na niejasność specyfikacji.
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{P3: współbieżność i obciążenie}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{itemize}
+\item 100 wątków $\times$ wpłata 10 zł na jedno konto:
+  \dobrze{20/20 prób poprawnych}
+\item 10\,000 wpłat sekwencyjnie: 0,035\,s
+\end{itemize}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+10\,000 wpłat (mediana 5 prób) & Czas [s] & op./s\\
+\midrule
+sekwencyjnie & 0,024 & 418\,572\\
+pula 8 wątków & 0,192 & 51\,990\\
+\bottomrule
+\end{tabular}
+
+\vspace{3pt}
+Wątki $\approx 8\times$ wolniej: GIL i narzut puli.
+\column{0.46\textwidth}
+\begin{alertblock}{Zielony test $\neq$ bezpieczny kod}
+\kod{konto.saldo += kwota} bez blokady to odczyt, obliczenie i zapis.
+Wyścig istnieje w kodzie, ale testy nie potrafią go wywołać na
+żądanie. Znalazł go dopiero przegląd kodu (P4).
+\end{alertblock}
+\end{columns}
+\end{frame}
+
+\begin{frame}{P4: analiza statyczna}
+\begin{columns}[T]
+\column{0.44\textwidth}
+\textbf{Radon}
+\begin{itemize}
+\item CC wszystkich metod 1--6
+\item najwyższa: \kod{wyciag\_miesieczny} (6)
+\item MI pliku: 42,55 (kategoria A)
+\end{itemize}
+\textbf{Flake8}
+\begin{itemize}
+\item F541: f-string bez pól $\to$ dosłowne \kod{\{numer\}},
+  ta sama usterka co awaria nr 6
+\item reszta to E501 (styl)
+\end{itemize}
+\column{0.52\textwidth}
+\textbf{Przegląd kodu}: 3 nowe usterki i przyczyny znanych
+\begin{itemize}\small
+\item \kod{wyplac}: stała limitu i \kod{\_suma\_dzisiejszych\_wyplat}
+  istnieją, ale nie są używane
+\item \kod{nalicz\_odsetki}: \kod{range(miesiace - 1)}
+\item \textbf{nowe:} wyciąg podaje bieżące saldo jako końcowe,
+  brak blokady w \kod{wplac}/\kod{wyplac}, przyjęcie kwoty $\infty$
+\end{itemize}
+\begin{block}{}\small
+Najpoważniejsze usterki są w metodach o CC 2--3.
+CC wskazuje kod trudny do czytania, nie błędny.
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{P5: pipeline CI (GitHub Actions)}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\small Przy każdym \kod{push} i \kod{pull\_request}:
+checkout $\to$ Python 3.14 $\to$ \kod{pip install} przypiętych wersji
+$\to$ \kod{pytest -{}-cov -{}-cov-branch}.\\[4pt]
+Celowo zepsuta asercja $\to$ \zle{czerwony} przebieg, z nazwą testu
+i linią asercji.
+\column{0.46\textwidth}
+\begin{alertblock}{Test działał tylko u nas}\small
+Pierwszy przebieg był czerwony: 10\,000 wątków $\to$
+\kod{can't start new thread} na runnerze. Zmniejszono do 100.
+\end{alertblock}
+\end{columns}
+\vspace{6pt}
+\centering
+\includegraphics[width=0.92\textwidth]{p7/przebiegi_ci.png}\\
+\scriptsize Przebiegi \#5--\#8: zielony, czerwony (celowo), zielony, zielony
+\end{frame}
+
+% =====================================================================
+\section{Model wzrostu niezawodności}
+
+\begin{frame}{Goel-Okumoto: dopasowanie}
+\begin{columns}[c]
+\column{0.58\textwidth}
+\centering
+\includegraphics[width=\linewidth]{p8/goel_okumoto.pdf}
+\column{0.4\textwidth}
+\[
+  m(t) = N\left(1 - e^{-bt}\right)
+\]
+\small 32 usterki z \kod{usterki\_historyczne.csv},
+\kod{scipy.optimize.curve\_fit}
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+$N$ & $48{,}4 \pm 3{,}6$\\
+$b$ & $0{,}0196 \pm 0{,}0021$\,h$^{-1}$\\
+znalezione & 32\\
+pozostałe & $\approx 16$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Reszty w zakresie $\pm 2$ usterki.
+\end{columns}
+\end{frame}
+
+\begin{frame}{Goel-Okumoto: interpretacja}
+\begin{itemize}
+\item Znaleziono około \textbf{2/3} usterek, zostaje $\approx 16$
+  (realnie 13--20).
+\item Intensywność w $t = 52{,}65$\,h:
+  $\lambda(t) = N b\, e^{-bt} \approx 0{,}34$ usterki/h,
+  czyli jedna co ok. 3\,h testów.
+\item Kolejne 50\,h testów: jeszcze ok. 11 usterek.
+  90\% wszystkich dopiero po $\ln 10 / b \approx 118$\,h.
+\item Plus: wszystkie 3 usterki krytyczne w pierwszych 13\,h,
+  po 33\,h głównie drobne.
+\end{itemize}
+\begin{alertblock}{Decyzja}
+Krzywa nie dochodzi do asymptoty: system \textbf{nie jest gotowy do
+wydania}, warto testować dalej.\\
+\small Zastrzeżenia: tylko 32 punkty, model zakłada naprawę bez nowych
+usterek i stałą intensywność testów.
+\end{alertblock}
+\end{frame}
+
+% =====================================================================
+\section{Wzorce odporności}
+
+\begin{frame}{Retry i circuit breaker wokół \kod{przelew\_zewnetrzny}}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\textbf{Retry z rosnącym odstępem}
+\begin{itemize}\small
+\item ponawia tylko \kod{ProcesorNiedostepny}
+\item maks. 3 próby, odstęp 1\,s, potem 2\,s
+\item \kod{ValueError} nie jest ponawiany
+\item saldo zmienia się dopiero po akceptacji procesora:
+  brak podwójnego obciążenia
+\end{itemize}
+\small Przy $p = 0{,}5$: porażka $50\% \to 0{,}5^3 = 12{,}5\%$
+\column{0.52\textwidth}
+\textbf{Circuit breaker} (próg 3, otwarcie 30\,s)\\[4pt]
+\centering
+\begin{tikzpicture}[>=Stealth, node distance=1.9cm, every state/.style={
+    minimum size=1.25cm, font=\scriptsize, align=center}]
+\node[state, fill=ziel!20] (Z) {zamknięty};
+\node[state, fill=czerw!20, right=of Z] (O) {otwarty};
+\node[state, fill=orange!25, below=1.1cm of $(Z)!0.5!(O)$] (P) {pół-\\otwarty};
+\draw[->] (Z) edge[bend left=15] node[above,font=\scriptsize]{3 awarie z rzędu} (O);
+\draw[->] (O) edge[bend left=25] node[right,font=\scriptsize]{po 30\,s} (P);
+\draw[->] (P) edge[bend left=20] node[left,font=\scriptsize]{sukces} (Z);
+\draw[->] (P) edge[bend right=5] node[above left,font=\scriptsize,pos=0.4]{awaria} (O);
+\draw[->] (Z) edge[loop left] node[left,font=\scriptsize,align=right]{sukces\\zeruje licznik} (Z);
+\end{tikzpicture}\\[2pt]
+\small W stanie otwartym: od razu \kod{ObwodOtwarty}, procesor nie jest
+wywoływany.
+\end{columns}
+\end{frame}
+
+
+% =====================================================================
+\section{Wnioski}
+
+\ifpelna
+\begin{frame}{Usterki wariantu A}
+\centering\footnotesize
+\begin{tabular}{@{}rp{6.2cm}lp{3.9cm}@{}}
+\toprule
+Nr & Usterka & Dotkliwość & Wykryło\\
+\midrule
+1 & \kod{wyplac}: brak kontroli salda i limitu & krytyczna & P1, 4 $\times$ xfail, przegląd\\
+2 & \kod{nalicz\_odsetki}: o jedno naliczenie za mało & poważna & P1, przegląd\\
+3 & \kod{nalicz\_odsetki}: brak walidacji miesięcy & poważna & P1, przegląd\\
+4 & \kod{wyciag\_miesieczny}: brak walidacji miesiąca & poważna & P1\\
+5 & dosłowne \kod{\{numer\}} w komunikatach & drobna & P1, xfail, F541, przegląd\\
+\midrule
+6 & wyciąg: bieżące saldo jako końcowe & poważna & tylko przegląd\\
+7 & brak blokady w \kod{wplac}/\kod{wyplac} & poważna & tylko przegląd\\
+8 & \kod{wplac}: przyjęcie kwoty $\infty$ & poważna & tylko przegląd\\
+\midrule
+9--10 & saldo pocz.\ $< 0$, limit ,,dzienny'' na operację & do ustalenia & niejasna specyfikacja\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Co dała każda technika}
+\centering\footnotesize
+\begin{tabular}{@{}p{3.4cm}p{4.8cm}p{4.8cm}@{}}
+\toprule
+Technika & Wykryła & Nie widzi\\
+\midrule
+eksploracja + logger & wszystkie 5 potwierdzonych usterek & 6 z 7 awarii było cichych\\
+pokrycie & niewykonany kod & brakującego kodu\\
+mutacje & 5 luk w testach & usterek programu\\
+klasy, granice, tablica & niejasność specyfikacji & usterek poza wybranymi metodami\\
+współbieżność, obciążenie & test zależny od maszyny & wyścigu, który jest w kodzie\\
+metryki, Flake8 & F541 & reguł biznesowych\\
+przegląd kodu & 3 nowe usterki, przyczyny & nie daje dowodu wykonania\\
+CI & test ,,tylko u nas'' & nie tworzy testów\\
+\bottomrule
+\end{tabular}
+\end{frame}
+\fi
+
+\begin{frame}{Najważniejszy wniosek}
+\begin{alertblock}{}
+\large Najgroźniejsze usterki to \textbf{brakujący} kod, a nie błędny.
+Żadna miara oparta na istniejącym kodzie ich nie wskaże.
+\end{alertblock}
+\vspace{4pt}
+\kod{wyplac} wypłaca dowolną kwotę ponad saldo i limit, a ma:
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\dobrze{100\%} pokrycia & \dobrze{100\%} mutation score & CC = 3 &
+0 uwag Flake8
+\end{tabular}
+\end{center}
+Usterkę znalazły tylko techniki, które \textbf{zaczynają od specyfikacji}:
+porównanie z dokumentacją w P1 i przegląd kodu z dokumentacją w ręku.
+\end{frame}
+
+\begin{frame}{Ustalenia zespołu}
+\begin{itemize}
+\item Pokrycie i mutation score mierzą testy względem \emph{kodu}.
+  O kodzie względem \emph{wymagań} mówią testy ze specyfikacji.
+\item Techniki się uzupełniają: każda znalazła coś, czego nie znalazła
+  inna.
+\item Brak wykrytych błędów nie dowodzi ich braku: 20/20 zielonych prób
+  współbieżnych przy istniejącym wyścigu, a model przewiduje $\approx 16$
+  niewykrytych usterek.
+\end{itemize}
+\begin{exampleblock}{Najbardziej zaskakujące}
+Skrypt 29 wywołań z pierwszych zajęć znalazł \textbf{każdy rodzaj}
+usterki, który potem potwierdziły testy automatyczne. Kolejne bloki
+utrwaliły je w testach, pokazały przyczyny i to, na ile można ufać
+samym testom.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}[standout]
+Koniec\\[6pt]
+\end{frame}
+
+\end{document}

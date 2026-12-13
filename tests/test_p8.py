@@ -91,7 +91,7 @@ def test_inny_blad_nie_jest_ponawiany(bank, monkeypatch):
 
 
 def test_retry_na_procesorze_z_przykladu_dokumentacji(bank, monkeypatch):
-    # sut_dokumentacja.pdf: p = 1.0 and random.Random(1) always fails.
+    # materialy/sut_dokumentacja.pdf: p = 1.0 and random.Random(1) always fails.
     odstepy = _bez_czekania(monkeypatch)
     saldo = bank.konta[A].saldo
     historia = list(bank.konta[A].historia)

@@ -222,3 +222,14 @@ __marimo__/
 # Generated P2 coverage HTML
 raport/p2/html_przed/
 raport/p2/html_po/
+
+# LaTeX build files (sprawozdanie, prezentacja)
+*.aux
+*.fdb_latexmk
+*.fls
+*.out
+*.toc
+*.nav
+*.snm
+*.vrb
+*.synctex.gz

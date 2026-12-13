@@ -71,7 +71,7 @@ Metoda ustawia status wskazanego konta na `"aktywne"`. Jeżeli konto nie istniej
 
 ## 4. Punkt 3 — wartości brzegowe
 
-Podstawa: `P4.pdf` (sekcja 3, podpunkt 3) oraz `sut_dokumentacja.pdf` (sekcje 3, 6.1 i 6.2). Analiza nie korzysta z kodu źródłowego. Pozostałe parametry są poprawne, a numer nieużywany, chyba że wskazano inaczej.
+Podstawa: `materialy/P4.pdf` (sekcja 3, podpunkt 3) oraz `materialy/sut_dokumentacja.pdf` (sekcje 3, 6.1 i 6.2). Analiza nie korzysta z kodu źródłowego. Pozostałe parametry są poprawne, a numer nieużywany, chyba że wskazano inaczej.
 
 | Klasy | Granica i dane do sprawdzenia | Oczekiwany wynik |
 | --- | --- | --- |
